@@ -1,0 +1,1568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub — Reschedule or Cancel</title>
+  <link rel="stylesheet" href="css/reschedule.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #1c1c1c; color: #fff; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #1c1c1c; color: #fff; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+
+/* Reschedule Layout */
+.reschedule-container { display: grid; grid-template-columns: 1fr 400px; gap: 30px; max-width: 1400px; margin: 0 auto; padding: 20px; }
+.reschedule-form-column { min-width: 0; }
+.reschedule-summary-column { position: sticky; top: 80px; height: fit-content; }
+.reschedule-summary { background: #fff; border: 2px solid #1c1c1c; border-radius: 12px; padding: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+.reschedule-summary h3 { color: #1c1c1c; margin-bottom: 15px; font-size: 20px; text-align: center; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; }
+.person-tab.completed::after { content: ' ✓'; color: #28a745; font-weight: bold; }
+.person-tabs-wrapper { margin-bottom: 15px; }
+.summary-section { margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; }
+.summary-section h4 { font-size: 14px; color: #666; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+.summary-row { display: flex; justify-content: space-between; margin-bottom: 8px; padding: 5px 0; }
+.summary-row.highlight { background: #fff3cd; padding: 8px; border-radius: 4px; margin: -3px -8px 8px -8px; }
+.summary-label { font-weight: 600; color: #555; font-size: 14px; }
+.summary-value { color: #1c1c1c; font-size: 14px; text-align: right; max-width: 60%; word-wrap: break-word; }
+.summary-arrow { text-align: center; color: #1c1c1c; font-size: 20px; margin: 10px 0; font-weight: bold; }
+@media (max-width: 1024px) { .reschedule-container { grid-template-columns: 1fr; } .reschedule-summary-column { position: static; } }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Reschedule / Cancellation</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <a href="bookinghistory.html?filter=ongoing" class="back-btn">Back to History</a>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <div class="reschedule-container">
+    <!-- Left Column: Forms -->
+    <div class="reschedule-form-column">
+    <!-- Dropdown -->
+    <div class="action-type">
+      <select id="actionSelect">
+        <option value="reschedule">Reschedule</option>
+        <option value="cancel">Cancellation</option>
+      </select>
+    </div>
+
+    <!-- Current Appointment Details -->
+    <h2>Current Appointment</h2>
+    
+    <!-- Person Tabs (for multi-person bookings) -->
+    <div id="personTabsContainer" style="display: none; margin-bottom: 20px;">
+      <div class="person-tabs-wrapper" id="personTabs">
+        <!-- Person tabs will be added dynamically -->
+      </div>
+    </div>
+    
+    <div class="current-details" id="currentDetailsContainer">
+      <!-- Person details cards will be added dynamically -->
+    </div>
+
+    <!-- New Appointment Forms Container -->
+    <div id="rescheduleFormsContainer">
+      <!-- Forms will be generated dynamically for each person -->
+    </div>
+    </div>
+
+    <!-- Right Column: Reschedule Summary -->
+    <div class="reschedule-summary-column">
+      <div class="reschedule-summary" id="rescheduleSummary">
+        <h3>Reschedule Summary</h3>
+        <div id="summaryContent">
+          <p style="text-align: center; color: #999; padding: 20px;">Fill in the form to see summary</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentAppointmentId = null;
+    let personCalendarData = {}; // Store calendar state for each person
+    let personFormData = {}; // Store form data for each person
+    let bookedTimes = [];
+    let barberSchedules = {};
+    window.barberLeaveDates = {};
+    let currentPersons = [];
+    let currentSelectedPerson = 0;
+    let currentAppointment = null;
+    let allBarbers = []; // Store all barbers globally
+
+    // Load appointment details from URL parameter or localStorage
+    async function loadAppointmentDetails() {
+      console.log('loadAppointmentDetails called');
+      const urlParams = new URLSearchParams(window.location.search);
+      let appointmentId = urlParams.get('id');
+      console.log('URL appointment ID:', appointmentId);
+      
+      // Fallback to localStorage if URL parameter is missing
+      if (!appointmentId) {
+        appointmentId = localStorage.getItem('rescheduleAppointmentId');
+        console.log('LocalStorage appointment ID:', appointmentId);
+      }
+      
+      if (!appointmentId) {
+        console.error('No appointment ID found');
+        showAlertModal('No appointment ID provided', 'Error', () => {
+          window.location.href = 'bookinghistory.html';
+        });
+        return;
+      }
+
+      currentAppointmentId = appointmentId;
+      console.log('Fetching appointment with ID:', appointmentId);
+
+      try {
+        const { data: appointment, error } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('id', appointmentId)
+          .single();
+
+        console.log('Appointment fetch result:', { appointment, error });
+
+        if (error) throw error;
+
+        if (!appointment) {
+          console.error('Appointment not found');
+          showAlertModal('Appointment not found', 'Error', () => {
+            window.location.href = 'bookinghistory.html';
+          });
+          return;
+        }
+
+        currentAppointment = appointment;
+        console.log('Current appointment set:', currentAppointment);
+
+        // Check if group booking by checking appointment_persons table
+        const { data: persons, error: personsError } = await supabaseClient
+          .from('appointment_persons')
+          .select('*')
+          .eq('appointment_id', appointmentId)
+          .order('person_order', { ascending: true });
+
+        console.log('Persons fetch result:', { persons, personsError });
+
+        if (personsError && personsError.code !== 'PGRST116') throw personsError;
+
+        const isActualGroupBooking = persons && persons.length > 1;
+        console.log('Is actual group booking:', isActualGroupBooking);
+        
+        if (isActualGroupBooking) {
+          currentPersons = persons || [];
+          console.log('Loading as group booking with persons:', currentPersons);
+
+          // Fetch barber profile images for all persons
+          for (let person of currentPersons) {
+            const { data: barber } = await supabaseClient
+              .from('barbers')
+              .select('profile_image_url')
+              .eq('name', person.barber_name)
+              .single();
+            
+            person.barber_profile_image = barber?.profile_image_url || null;
+          }
+
+          // Show person tabs
+          displayPersonTabs();
+          displayPersonDetails(0);
+          createRescheduleForms();
+        } else {
+          console.log('Loading as single booking');
+          // Fetch barber profile image
+          const { data: barber } = await supabaseClient
+            .from('barbers')
+            .select('profile_image_url')
+            .eq('name', appointment.barber_name)
+            .single();
+          
+          appointment.barber_profile_image = barber?.profile_image_url || null;
+
+          // Single person booking
+          currentPersons = [{
+            person_name: appointment.customer_name,
+            barber_name: appointment.barber_name,
+            appointment_time: appointment.appointment_time,
+            service: appointment.service,
+            barber_profile_image: appointment.barber_profile_image
+          }];
+          
+          console.log('Single person created:', currentPersons);
+          displayPersonDetails(0);
+          createRescheduleForms();
+        }
+
+      } catch (error) {
+        console.error('Error loading appointment:', error);
+        showAlertModal('Error loading appointment details', 'Error');
+      }
+    }
+
+    // Display person tabs for multi-person bookings
+    function displayPersonTabs() {
+      if (currentPersons.length <= 1) return;
+
+      const personTabsContainer = document.getElementById('personTabsContainer');
+      const personTabs = document.getElementById('personTabs');
+      personTabsContainer.style.display = 'block';
+
+      personTabs.innerHTML = `
+        <p style="background: #fff3cd; padding: 12px; border-radius: 6px; margin-bottom: 15px; color: #856404; font-size: 14px; border-left: 4px solid #f0ad4e;">
+          <strong>⚠️ Multi-Person Booking:</strong> All ${currentPersons.length} persons must complete their reschedule details before you can submit the request.
+        </p>
+      ` + currentPersons.map((person, index) => `
+        <button type="button" class="person-tab ${index === 0 ? 'active' : ''}" 
+                onclick="switchPersonTab(${index})">
+          ${person.person_name || `Person ${index + 1}`}
+        </button>
+      `).join('');
+    }
+
+    // Switch person tab
+    function switchPersonTab(index) {
+      currentSelectedPerson = index;
+      
+      // Update active tab
+      document.querySelectorAll('.person-tab').forEach((tab, i) => {
+        tab.classList.toggle('active', i === index);
+      });
+
+      // Display selected person's details
+      displayPersonDetails(index);
+      
+      // Show/hide corresponding forms
+      document.querySelectorAll('.person-reschedule-form').forEach((form, i) => {
+        form.style.display = i === index ? 'block' : 'none';
+      });
+      
+      // Update summary for the new selected person
+      updateRescheduleSummary(index);
+    }
+
+    // Display person details
+    function displayPersonDetails(index) {
+      const person = currentPersons[index];
+      const container = document.getElementById('currentDetailsContainer');
+
+      // Get appointment date safely
+      const appointmentDate = currentAppointment ? currentAppointment.appointment_date : null;
+
+      // Format time
+      const timeParts = person.appointment_time.split(':');
+      let hour = parseInt(timeParts[0]);
+      const minute = timeParts[1];
+      const ampm = hour >= 12 ? 'PM' : 'AM';
+      if (hour > 12) hour -= 12;
+      if (hour === 0) hour = 12;
+      const formattedTime = `${hour}:${minute} ${ampm}`;
+
+      const barberImage = person.barber_profile_image || 'images/User.png';
+
+      container.innerHTML = `
+        <div class="detail-card" style="display: flex; gap: 30px; align-items: flex-start; padding: 25px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+          <!-- Left side: Barber info -->
+          <div style="flex-shrink: 0; text-align: center; min-width: 150px;">
+            <img src="${barberImage}" alt="${person.barber_name}" 
+                 style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid #1c1c1c; margin-bottom: 12px;" 
+                 onerror="this.src='images/User.png'">
+            <div style="font-size: 18px; font-weight: 700; color: #1c1c1c; margin-top: 10px;">
+              ${person.barber_name}
+            </div>
+            <div style="font-size: 14px; color: #666; margin-top: 4px;">BARBER</div>
+          </div>
+          
+          <!-- Right side: Appointment details -->
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 15px;">
+            <h3 style="margin: 0 0 10px 0; font-size: 20px; color: #1c1c1c; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px;">
+              Appointment Details:
+            </h3>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Person:</span>
+              <span style="color: #1c1c1c; font-size: 15px;">${person.person_name || 'N/A'}</span>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Date:</span>
+              <span style="color: #1c1c1c; font-size: 15px;">${appointmentDate ? formatDate(appointmentDate) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Time:</span>
+              <span style="color: #1c1c1c; font-size: 15px; font-weight: 600;">${formattedTime}</span>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Service:</span>
+              <span style="color: #1c1c1c; font-size: 15px;">${person.service || 'Haircut'}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Format date helper
+    function formatDate(dateStr) {
+      const date = new Date(dateStr + 'T00:00:00');
+      return date.toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      });
+    }
+
+    // Create reschedule forms for each person
+    function createRescheduleForms() {
+      const container = document.getElementById('rescheduleFormsContainer');
+      container.innerHTML = currentPersons.map((person, index) => `
+        <form class="person-reschedule-form" data-person-index="${index}" style="display: ${index === 0 ? 'block' : 'none'};">
+          <h3>New Appointment Details ${index > 0 ? `(Person ${index + 1})` : ''}</h3>
+          
+          ${index > 0 ? '<p style="background: #e3f2fd; padding: 10px; border-radius: 6px; color: #1565c0; margin-bottom: 15px;"><strong>Note:</strong> You will use the same date as Person 1. Select your preferred barber and time slot.</p>' : ''}
+          
+          <h3>Select a Barber:</h3>
+          <div class="barber-grid" id="barberGrid-${index}">
+            <p>Loading barbers...</p>
+          </div>
+
+          ${index === 0 ? `
+          <!-- Calendar Widget (only for Person 1) -->
+          <h3>Choose New Date:</h3>
+          <p class="note" id="selectBarberNote-${index}" style="background: #f5f5f5; padding: 15px; border-radius: 8px; text-align: center; color: #666; margin: 10px 0 20px 0;">Please select a barber first to view available dates.</p>
+          <div id="calendarSection-${index}" style="display: none;">
+            <div class="calendar-container">
+              <div class="calendar-header">
+                <button type="button" class="calendar-nav-btn" onclick="changeMonth(${index}, -1)">◀</button>
+                <h3 id="currentMonth-${index}">Month Year</h3>
+                <button type="button" class="calendar-nav-btn" onclick="changeMonth(${index}, 1)">▶</button>
+              </div>
+              <div class="calendar-weekdays">
+                <div class="weekday">Sun</div>
+                <div class="weekday">Mon</div>
+                <div class="weekday">Tue</div>
+                <div class="weekday">Wed</div>
+                <div class="weekday">Thu</div>
+                <div class="weekday">Fri</div>
+                <div class="weekday">Sat</div>
+              </div>
+              <div class="calendar-days" id="calendarDays-${index}"></div>
+            </div>
+            <input type="hidden" id="selectedDate-${index}" required>
+          </div>
+          ` : `
+          <!-- Hidden date input for Person 2+ (uses Person 1's date) -->
+          <input type="hidden" id="selectedDate-${index}">
+          <p id="sharedDateDisplay-${index}" style="background: #f5f5f5; padding: 15px; border-radius: 8px; margin: 10px 0 20px 0; display: none;">
+            <strong>Appointment Date:</strong> <span id="sharedDateText-${index}"></span>
+          </p>
+          `}
+
+          <h3>Select Time:</h3>
+          <div class="time-select">
+            <select id="hour-${index}" name="hour" required>
+              <option value="">Hour</option>
+            </select>
+            <select id="minute-${index}" name="minute" required>
+              <option value="">Minute</option>
+              <option value="00">:00</option>
+              <option value="30">:30</option>
+            </select>
+          </div>
+
+          <label for="reasonSelect-${index}">Reason for Reschedule:</label>
+          <select id="reasonSelect-${index}" name="reasonSelect" required>
+            <option value="">Select a reason...</option>
+            <option value="Personal emergency">Personal emergency</option>
+            <option value="Work/School conflict">Work/School conflict</option>
+            <option value="Illness/Not feeling well">Illness/Not feeling well</option>
+            <option value="Transportation issues">Transportation issues</option>
+            <option value="Found a better time slot">Found a better time slot</option>
+            <option value="Others">Others (please specify)</option>
+          </select>
+          
+          <div id="otherReasonContainer-${index}" style="display: none; margin-top: 10px;">
+            <label for="otherReason-${index}">Please specify your reason:</label>
+            <textarea id="otherReason-${index}" name="otherReason" placeholder="Explain your reason..." rows="3"></textarea>
+          </div>
+
+          <!-- Validation Notice -->
+          <div id="validationNotice-${index}" style="display: none; background: #fff3cd; padding: 12px; border-radius: 6px; margin: 15px 0; border-left: 4px solid #f0ad4e;">
+            <p style="margin: 0; color: #856404; font-size: 14px;" id="validationMessage-${index}"></p>
+          </div>
+
+          <p class="note">Reschedule requests are subject to approval. Please wait for confirmation regarding the outcome.</p>
+
+          <button type="submit" class="submit-btn" id="submitBtn-${index}" disabled>Submit Request</button>
+        </form>
+      `).join('');
+
+      // Load barbers for each form and attach event listeners
+      currentPersons.forEach((person, index) => {
+        // Initialize calendar data for this person
+        personCalendarData[index] = {
+          currentMonth: new Date().getMonth(),
+          currentYear: new Date().getFullYear(),
+          selectedDate: null,
+          selectedBarber: null
+        };
+        personFormData[index] = {
+          barber: null,
+          date: null,
+          hour: null,
+          minute: null,
+          reasonSelect: '',
+          otherReason: ''
+        };
+        
+        loadBarbersForPerson(index);
+        attachFormListeners(index);
+      });
+    }
+
+    // Load leave dates for all barbers
+    async function loadLeaveDates() {
+      try {
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('barber_name, appointment_date, status, notes')
+          .eq('status', 'cancelled');
+
+        if (error) {
+          console.error('Error loading leave dates:', error);
+          return;
+        }
+
+        window.barberLeaveDates = {};
+        
+        appointments.forEach(apt => {
+          if (apt.notes && apt.notes.includes('[BARBER_LEAVE]')) {
+            if (!window.barberLeaveDates[apt.barber_name]) {
+              window.barberLeaveDates[apt.barber_name] = [];
+            }
+            if (!window.barberLeaveDates[apt.barber_name].includes(apt.appointment_date)) {
+              window.barberLeaveDates[apt.barber_name].push(apt.appointment_date);
+            }
+          }
+        });
+
+        console.log('Leave dates loaded:', window.barberLeaveDates);
+      } catch (err) {
+        console.error('Error loading leave dates:', err);
+      }
+    }
+
+    // Load barbers for a specific person
+    async function loadBarbersForPerson(personIndex) {
+      if (allBarbers.length === 0) {
+        try {
+          const { data: barbers, error } = await supabaseClient
+            .from('barbers')
+            .select('*')
+            .eq('status', 'active');
+
+          if (error) throw error;
+
+          allBarbers = barbers;
+
+          // Load barber schedules
+          barbers.forEach(barber => {
+            try {
+              if (barber.schedule) {
+                if (typeof barber.schedule === 'string') {
+                  try {
+                    barberSchedules[barber.name] = JSON.parse(barber.schedule);
+                  } catch (e) {
+                    console.error('Failed to parse schedule for', barber.name, e);
+                    barberSchedules[barber.name] = null;
+                  }
+                } else {
+                  barberSchedules[barber.name] = barber.schedule;
+                }
+              } else {
+                barberSchedules[barber.name] = null;
+              }
+            } catch (e) {
+              console.error('Error loading schedule for', barber.name, e);
+              barberSchedules[barber.name] = null;
+            }
+          });
+
+          // Load leave dates
+          await loadLeaveDates();
+        } catch (error) {
+          console.error('Error loading barbers:', error);
+          return;
+        }
+      }
+
+      const barberGrid = document.getElementById(`barberGrid-${personIndex}`);
+      if (!barberGrid) return;
+      
+      barberGrid.innerHTML = '';
+
+      allBarbers.forEach(barber => {
+        const card = document.createElement('div');
+        card.classList.add('barber-card');
+        card.dataset.barber = barber.name;
+        
+        const barberImage = barber.profile_image_url || 'images/User.png';
+        
+        card.innerHTML = `
+          <img src="${barberImage}" alt="${barber.name}" class="barber-img" onerror="this.onerror=null; this.src='images/User.png'">
+          <p>${barber.name}</p>
+        `;
+        
+        card.addEventListener('click', () => {
+          selectBarberForPerson(personIndex, barber.name);
+        });
+        
+        barberGrid.appendChild(card);
+      });
+    }
+
+    // Select barber for a specific person
+    function selectBarberForPerson(personIndex, barberName) {
+      const barberGrid = document.getElementById(`barberGrid-${personIndex}`);
+      barberGrid.querySelectorAll('.barber-card').forEach(c => c.classList.remove('selected-barber'));
+      barberGrid.querySelector(`[data-barber="${barberName}"]`).classList.add('selected-barber');
+      
+      personCalendarData[personIndex].selectedBarber = barberName;
+      personFormData[personIndex].barber = barberName;
+      
+      if (personIndex === 0) {
+        // Person 1: Show calendar for date selection
+        // Reset date selection when changing barbers
+        personCalendarData[personIndex].selectedDate = null;
+        personFormData[personIndex].date = null;
+        personFormData[personIndex].hour = null;
+        personFormData[personIndex].minute = null;
+        
+        document.getElementById(`selectedDate-${personIndex}`).value = '';
+        document.getElementById(`hour-${personIndex}`).value = '';
+        document.getElementById(`minute-${personIndex}`).value = '';
+        
+        // Hide the note and show calendar section
+        document.getElementById(`selectBarberNote-${personIndex}`).style.display = 'none';
+        document.getElementById(`calendarSection-${personIndex}`).style.display = 'block';
+        
+        // Re-render calendar with barber's availability
+        renderCalendarForPerson(personIndex);
+      } else {
+        // Person 2+: Use Person 1's date
+        const person1Date = personFormData[0].date;
+        
+        if (person1Date) {
+          personCalendarData[personIndex].selectedDate = person1Date;
+          personFormData[personIndex].date = person1Date;
+          document.getElementById(`selectedDate-${personIndex}`).value = person1Date;
+          
+          // Show the shared date
+          const sharedDateDisplay = document.getElementById(`sharedDateDisplay-${personIndex}`);
+          const sharedDateText = document.getElementById(`sharedDateText-${personIndex}`);
+          if (sharedDateDisplay && sharedDateText) {
+            sharedDateText.textContent = person1Date;
+            sharedDateDisplay.style.display = 'block';
+          }
+          
+          // Populate hours for this barber on Person 1's date
+          populateHoursForPerson(personIndex);
+          checkAvailableTimesForPerson(personIndex);
+        } else {
+          // Person 1 hasn't selected a date yet
+          showValidationNotice(personIndex, '⚠️ Person 1 must select a date first before you can choose your time.');
+        }
+      }
+      
+      checkFormValidity(personIndex);
+      updateRescheduleSummary(personIndex);
+    }
+
+    // Attach form listeners for a specific person
+    function attachFormListeners(personIndex) {
+      const hourSelect = document.getElementById(`hour-${personIndex}`);
+      const minuteSelect = document.getElementById(`minute-${personIndex}`);
+      const reasonSelect = document.getElementById(`reasonSelect-${personIndex}`);
+      const otherReasonInput = document.getElementById(`otherReason-${personIndex}`);
+      const otherReasonContainer = document.getElementById(`otherReasonContainer-${personIndex}`);
+      const form = document.querySelector(`.person-reschedule-form[data-person-index="${personIndex}"]`);
+
+      // Handle reason dropdown change
+      if (reasonSelect) {
+        reasonSelect.addEventListener('change', function() {
+          personFormData[personIndex].reasonSelect = this.value;
+          
+          // Show/hide "Others" text input
+          if (this.value === 'Others') {
+            otherReasonContainer.style.display = 'block';
+            if (otherReasonInput) {
+              otherReasonInput.required = true;
+            }
+          } else {
+            otherReasonContainer.style.display = 'none';
+            if (otherReasonInput) {
+              otherReasonInput.required = false;
+              otherReasonInput.value = '';
+              personFormData[personIndex].otherReason = '';
+            }
+          }
+          
+          checkFormValidity(personIndex);
+          updateRescheduleSummary(personIndex);
+        });
+      }
+
+      // Handle "Others" reason input
+      if (otherReasonInput) {
+        otherReasonInput.addEventListener('input', function() {
+          personFormData[personIndex].otherReason = this.value.trim();
+          checkFormValidity(personIndex);
+          updateRescheduleSummary(personIndex);
+        });
+      }
+
+      if (hourSelect) {
+        hourSelect.addEventListener('change', function() {
+          personFormData[personIndex].hour = this.value;
+          
+          // Check if we're booking for today and current hour
+          const selectedDate = personFormData[personIndex].date;
+          if (selectedDate) {
+            const now = new Date();
+            const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+            const bookingDate = new Date(selectedDate + 'T00:00:00');
+            const isToday = bookingDate.getTime() === today.getTime();
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+            const selectedHour = parseInt(this.value);
+            
+            if (isToday && selectedHour === currentHour) {
+              // Disable past minutes
+              Array.from(minuteSelect.options).forEach(opt => {
+                if (opt.value === '00' && currentMinute >= 0) {
+                  opt.disabled = true;
+                }
+                if (opt.value === '30' && currentMinute >= 30) {
+                  opt.disabled = true;
+                }
+              });
+            } else if (this.value == '21') {
+              // 9 PM - only allow :00
+              minuteSelect.value = '00';
+              Array.from(minuteSelect.options).forEach(opt => {
+                opt.disabled = opt.value === '30';
+              });
+            } else {
+              // Enable all minutes
+              Array.from(minuteSelect.options).forEach(opt => {
+                opt.disabled = false;
+              });
+            }
+          } else if (this.value == '21') {
+            minuteSelect.value = '00';
+            Array.from(minuteSelect.options).forEach(opt => {
+              opt.disabled = opt.value === '30';
+            });
+          } else {
+            Array.from(minuteSelect.options).forEach(opt => {
+              opt.disabled = false;
+            });
+          }
+          
+          // Revalidate all persons when time changes
+          for (let i = 0; i < currentPersons.length; i++) {
+            checkFormValidity(i);
+          }
+          updateRescheduleSummary(personIndex);
+        });
+      }
+
+      if (minuteSelect) {
+        minuteSelect.addEventListener('change', function() {
+          personFormData[personIndex].minute = this.value;
+          
+          // Revalidate all persons when time changes
+          for (let i = 0; i < currentPersons.length; i++) {
+            checkFormValidity(i);
+          }
+          updateRescheduleSummary(personIndex);
+        });
+      }
+
+      if (form) {
+        form.addEventListener('submit', (e) => handleFormSubmit(e, personIndex));
+      }
+    }
+
+    // Show validation notice
+    function showValidationNotice(personIndex, message) {
+      const notice = document.getElementById(`validationNotice-${personIndex}`);
+      const messageEl = document.getElementById(`validationMessage-${personIndex}`);
+      if (notice && messageEl) {
+        messageEl.textContent = message;
+        notice.style.display = 'block';
+      }
+    }
+
+    // Hide validation notice
+    function hideValidationNotice(personIndex) {
+      const notice = document.getElementById(`validationNotice-${personIndex}`);
+      if (notice) {
+        notice.style.display = 'none';
+      }
+    }
+
+    // Check if time slot conflicts with other persons or bookings
+    function checkTimeConflicts(personIndex) {
+      const data = personFormData[personIndex];
+      
+      if (!data.barber || !data.date || !data.hour || !data.minute) {
+        return null; // Not enough data to check
+      }
+      
+      const timeStr = `${data.hour.padStart(2, '0')}:${data.minute}:00`;
+      
+      // Check against other persons in this booking
+      for (let i = 0; i < currentPersons.length; i++) {
+        if (i === personIndex) continue;
+        
+        const otherData = personFormData[i];
+        if (!otherData.barber || !otherData.hour || !otherData.minute) continue;
+        
+        const otherTimeStr = `${otherData.hour.padStart(2, '0')}:${otherData.minute}:00`;
+        
+        // Same barber and same time = conflict
+        if (data.barber === otherData.barber && timeStr === otherTimeStr) {
+          return `⚠️ Person ${i + 1} has already selected this time with ${data.barber}. Please choose a different time.`;
+        }
+      }
+      
+      // Check against existing bookings
+      if (bookedTimes.includes(timeStr)) {
+        return `⚠️ This time slot (${formatTimeDisplay(timeStr)}) is already booked with ${data.barber}. Please select a different time.`;
+      }
+      
+      return null; // No conflicts
+    }
+
+    // Format time for display
+    function formatTimeDisplay(timeStr) {
+      const parts = timeStr.split(':');
+      let h = parseInt(parts[0]);
+      const m = parts[1];
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h === 0 ? 12 : h > 12 ? h - 12 : h;
+      return `${h}:${m} ${ampm}`;
+    }
+
+    // Check if a specific person's form is valid
+    function isPersonFormValid(personIndex) {
+      const data = personFormData[personIndex];
+      
+      // For Person 2+: If Person 1 changed the date from original, they must select new time
+      if (personIndex > 0 && currentPersons.length > 1 && currentAppointment) {
+        const person1Date = personFormData[0].date;
+        const originalDate = currentAppointment.appointment_date;
+        
+        if (person1Date && originalDate && person1Date !== originalDate) {
+          if (!data.hour || !data.minute) {
+            return false;
+          }
+        }
+      }
+      
+      // Basic field validation
+      let hasValidReason = false;
+      if (data.reasonSelect) {
+        if (data.reasonSelect === 'Others') {
+          hasValidReason = data.otherReason && data.otherReason.length > 0;
+        } else {
+          hasValidReason = true;
+        }
+      }
+      
+      const hasAllFields = data.barber && data.date && data.hour && data.minute && hasValidReason;
+      
+      if (!hasAllFields) {
+        return false;
+      }
+      
+      // Check for time conflicts
+      const conflictMessage = checkTimeConflicts(personIndex);
+      if (conflictMessage) {
+        return false;
+      }
+      
+      return true;
+    }
+
+    // Check form validity for a specific person and update ALL submit buttons
+    function checkFormValidity(personIndex) {
+      const data = personFormData[personIndex];
+      
+      // For Person 2+: If Person 1 changed the date from original, show specific message
+      if (personIndex > 0 && currentPersons.length > 1 && currentAppointment) {
+        const person1Date = personFormData[0].date;
+        const originalDate = currentAppointment.appointment_date;
+        
+        if (person1Date && originalDate && person1Date !== originalDate) {
+          if (!data.hour || !data.minute) {
+            showValidationNotice(personIndex, 'Person 1 changed the appointment date. You must select a new time slot for the new date.');
+          } else {
+            hideValidationNotice(personIndex);
+          }
+        }
+      }
+      
+      // Basic field validation
+      let hasValidReason = false;
+      if (data.reasonSelect) {
+        if (data.reasonSelect === 'Others') {
+          hasValidReason = data.otherReason && data.otherReason.length > 0;
+        } else {
+          hasValidReason = true;
+        }
+      }
+      
+      const hasAllFields = data.barber && data.date && data.hour && data.minute && hasValidReason;
+      
+      if (!hasAllFields) {
+        hideValidationNotice(personIndex);
+      } else {
+        // Check for time conflicts
+        const conflictMessage = checkTimeConflicts(personIndex);
+        
+        if (conflictMessage) {
+          showValidationNotice(personIndex, conflictMessage);
+        } else {
+          hideValidationNotice(personIndex);
+        }
+      }
+      
+      // Update all submit buttons based on whether ALL persons have valid forms
+      checkAllFormsValidity();
+    }
+
+    // Check if ALL persons have valid forms (for multi-person bookings)
+    function checkAllFormsValidity() {
+      if (currentPersons.length <= 1) {
+        // Single person - just check this person
+        const isValid = isPersonFormValid(0);
+        const submitBtn = document.getElementById('submitBtn-0');
+        if (submitBtn) submitBtn.disabled = !isValid;
+        return;
+      }
+      
+      // Multi-person booking - check if ALL persons have valid forms
+      let allValid = true;
+      const personStatuses = [];
+      
+      for (let i = 0; i < currentPersons.length; i++) {
+        const isValid = isPersonFormValid(i);
+        personStatuses.push(isValid);
+        if (!isValid) {
+          allValid = false;
+        }
+      }
+      
+      // Update all submit buttons
+      for (let i = 0; i < currentPersons.length; i++) {
+        const submitBtn = document.getElementById(`submitBtn-${i}`);
+        if (submitBtn) {
+          submitBtn.disabled = !allValid;
+          
+          // Update button text to indicate if waiting for others
+          if (allValid) {
+            submitBtn.textContent = 'Submit Request';
+          } else {
+            const personValid = personStatuses[i];
+            if (personValid) {
+              // This person is ready but others aren't
+              const incompletePersons = [];
+              for (let j = 0; j < currentPersons.length; j++) {
+                if (!personStatuses[j]) {
+                  incompletePersons.push(currentPersons[j].person_name || `Person ${j + 1}`);
+                }
+              }
+              submitBtn.textContent = `Waiting for: ${incompletePersons.join(', ')}`;
+            } else {
+              submitBtn.textContent = 'Complete This Form';
+            }
+          }
+        }
+        
+        // Update person tab indicator
+        const personTab = document.querySelectorAll('.person-tab')[i];
+        if (personTab) {
+          if (personStatuses[i]) {
+            personTab.classList.add('completed');
+          } else {
+            personTab.classList.remove('completed');
+          }
+        }
+      }
+    }
+
+    // Render Calendar for specific person
+    function renderCalendarForPerson(personIndex) {
+      const calendarData = personCalendarData[personIndex];
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+                          'July', 'August', 'September', 'October', 'November', 'December'];
+      
+      const currentMonthEl = document.getElementById(`currentMonth-${personIndex}`);
+      if (currentMonthEl) {
+        currentMonthEl.textContent = `${monthNames[calendarData.currentMonth]} ${calendarData.currentYear}`;
+      }
+      
+      const firstDay = new Date(calendarData.currentYear, calendarData.currentMonth, 1).getDay();
+      const daysInMonth = new Date(calendarData.currentYear, calendarData.currentMonth + 1, 0).getDate();
+      
+      const calendarDays = document.getElementById(`calendarDays-${personIndex}`);
+      if (!calendarDays) return;
+      
+      calendarDays.innerHTML = '';
+      
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      // Empty cells for days before month starts
+      for (let i = 0; i < firstDay; i++) {
+        const emptyDiv = document.createElement('div');
+        emptyDiv.classList.add('calendar-day', 'empty');
+        calendarDays.appendChild(emptyDiv);
+      }
+      
+      // Days of the month
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dayDiv = document.createElement('div');
+        dayDiv.classList.add('calendar-day');
+        dayDiv.textContent = day;
+        
+        const dateObj = new Date(calendarData.currentYear, calendarData.currentMonth, day);
+        const dateStr = `${calendarData.currentYear}-${String(calendarData.currentMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        
+        // Check if barber is on leave or doesn't work this day
+        const isBarberUnavailable = checkBarberUnavailableForPerson(personIndex, dateStr);
+        
+        const now = new Date();
+        const currentHour = now.getHours();
+        const closingHour = 21; // 9 PM
+        
+        // Disable past dates OR dates when barber is unavailable
+        // OR if date is today and current time is past closing time
+        if (dateObj < today || (dateObj.getTime() === today.getTime() && currentHour >= closingHour) || isBarberUnavailable) {
+          dayDiv.classList.add('disabled');
+        } else {
+          dayDiv.addEventListener('click', () => selectDateForPerson(personIndex, dateStr, dayDiv));
+        }
+        
+        // Highlight today
+        if (dateObj.getTime() === today.getTime()) {
+          dayDiv.classList.add('today');
+        }
+        
+        // Highlight selected date
+        if (calendarData.selectedDate === dateStr) {
+          dayDiv.classList.add('selected');
+        }
+        
+        calendarDays.appendChild(dayDiv);
+      }
+    }
+
+    // Change month for specific person
+    function changeMonth(personIndex, direction) {
+      const calendarData = personCalendarData[personIndex];
+      calendarData.currentMonth += direction;
+      
+      if (calendarData.currentMonth > 11) {
+        calendarData.currentMonth = 0;
+        calendarData.currentYear++;
+      } else if (calendarData.currentMonth < 0) {
+        calendarData.currentMonth = 11;
+        calendarData.currentYear--;
+      }
+      
+      renderCalendarForPerson(personIndex);
+    }
+
+    // Check if barber is unavailable for specific person
+    function checkBarberUnavailableForPerson(personIndex, dateStr) {
+      const selectedBarber = personCalendarData[personIndex].selectedBarber;
+      
+      if (!selectedBarber) return false;
+      
+      // Check if barber has leave on this date
+      if (window.barberLeaveDates && window.barberLeaveDates[selectedBarber]) {
+        if (window.barberLeaveDates[selectedBarber].includes(dateStr)) {
+          return true;
+        }
+      }
+      
+      // Check if the date falls on a non-working day for this barber
+      if (barberSchedules[selectedBarber]) {
+        const date = new Date(dateStr);
+        const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][date.getDay()];
+        const schedule = barberSchedules[selectedBarber];
+        const daySchedule = schedule[dayOfWeek];
+        
+        if (daySchedule === null || daySchedule === false || daySchedule === undefined) {
+          return true;
+        }
+      }
+      
+      return false;
+    }
+
+    // Select date for specific person
+    function selectDateForPerson(personIndex, dateStr, element) {
+      const calendarDays = document.getElementById(`calendarDays-${personIndex}`);
+      calendarDays.querySelectorAll('.calendar-day').forEach(day => day.classList.remove('selected'));
+      element.classList.add('selected');
+      
+      personCalendarData[personIndex].selectedDate = dateStr;
+      personFormData[personIndex].date = dateStr;
+      document.getElementById(`selectedDate-${personIndex}`).value = dateStr;
+      
+      // Populate hours based on barber's schedule for this date
+      populateHoursForPerson(personIndex);
+      
+      // Load available times for selected barber and date
+      checkAvailableTimesForPerson(personIndex);
+      
+      // If this is Person 1, update all other persons to use this date
+      if (personIndex === 0 && currentPersons.length > 1) {
+        for (let i = 1; i < currentPersons.length; i++) {
+          // Update Person 2+ with this new date
+          personCalendarData[i].selectedDate = dateStr;
+          personFormData[i].date = dateStr;
+          document.getElementById(`selectedDate-${i}`).value = dateStr;
+          
+          // Update the shared date display
+          const sharedDateText = document.getElementById(`sharedDateText-${i}`);
+          if (sharedDateText) {
+            sharedDateText.textContent = dateStr;
+          }
+          
+          // If they already selected a barber, repopulate hours for the new date
+          if (personFormData[i].barber) {
+            // Clear previous time selection
+            personFormData[i].hour = null;
+            personFormData[i].minute = null;
+            document.getElementById(`hour-${i}`).value = '';
+            document.getElementById(`minute-${i}`).value = '';
+            
+            populateHoursForPerson(i);
+            checkAvailableTimesForPerson(i);
+          }
+          
+          checkFormValidity(i);
+        }
+      }
+      
+      checkFormValidity(personIndex);
+      updateRescheduleSummary(personIndex);
+    }
+
+    // Populate hours for specific person
+    function populateHoursForPerson(personIndex) {
+      const selectedBarber = personCalendarData[personIndex].selectedBarber;
+      const selectedDate = personCalendarData[personIndex].selectedDate;
+      const hourSelect = document.getElementById(`hour-${personIndex}`);
+      
+      if (!hourSelect || !selectedBarber || !selectedDate) return;
+      
+      hourSelect.innerHTML = '<option value="">Hour</option>';
+      
+      const date = new Date(selectedDate);
+      const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][date.getDay()];
+      
+      let startHour = 9;
+      let endHour = 21;
+      let endMinute = 0;
+      
+      if (barberSchedules[selectedBarber] && barberSchedules[selectedBarber][dayOfWeek]) {
+        const daySchedule = barberSchedules[selectedBarber][dayOfWeek];
+        
+        if (typeof daySchedule === 'object' && daySchedule.start && daySchedule.end) {
+          const startMatch = daySchedule.start.match(/(\d+):(\d+)\s*(AM|PM)/i);
+          if (startMatch) {
+            let hour = parseInt(startMatch[1]);
+            const minute = parseInt(startMatch[2]);
+            const period = startMatch[3];
+            if (period === 'PM' && hour !== 12) hour += 12;
+            if (period === 'AM' && hour === 12) hour = 0;
+            startHour = hour;
+          }
+          
+          const endMatch = daySchedule.end.match(/(\d+):(\d+)\s*(AM|PM)/i);
+          if (endMatch) {
+            let hour = parseInt(endMatch[1]);
+            const minute = parseInt(endMatch[2]);
+            const period = endMatch[3];
+            if (period === 'PM' && hour !== 12) hour += 12;
+            if (period === 'AM' && hour === 12) hour = 0;
+            endHour = hour;
+            endMinute = minute;
+          }
+        }
+      }
+      
+      // Check if selected date is today - if so, only show future hours
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const isToday = date.getTime() === today.getTime();
+      const currentHour = now.getHours();
+      const currentMinute = now.getMinutes();
+      
+      for (let h = startHour; h <= endHour; h++) {
+        if (h === endHour && endMinute === 0) {
+          continue;
+        }
+        
+        // Skip past hours if booking for today
+        if (isToday && h < currentHour) continue;
+        // Skip current hour if we're past 30 minutes (no time to book)
+        if (isToday && h === currentHour && currentMinute >= 30) continue;
+        
+        const opt = document.createElement('option');
+        opt.value = h;
+        const displayHour = h <= 12 ? h : h - 12;
+        const ampm = h < 12 ? 'AM' : 'PM';
+        opt.textContent = `${displayHour} ${ampm}`;
+        hourSelect.appendChild(opt);
+      }
+    }
+
+    // Check available times for specific person
+    async function checkAvailableTimesForPerson(personIndex) {
+      const selectedBarber = personCalendarData[personIndex].selectedBarber;
+      const selectedDate = personCalendarData[personIndex].selectedDate;
+      
+      if (!selectedBarber || !selectedDate) return;
+      
+      try {
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('appointment_time')
+          .eq('barber_name', selectedBarber)
+          .eq('appointment_date', selectedDate)
+          .in('status', ['approved', 'pending']);
+
+        if (error) throw error;
+
+        bookedTimes = appointments.map(a => a.appointment_time);
+      } catch (error) {
+        console.error('Error loading booked times:', error);
+      }
+    }
+
+    // Handle form submission for specific person
+    async function handleFormSubmit(e, personIndex) {
+      e.preventDefault();
+      
+      console.log('=== FORM SUBMISSION STARTED ===');
+      console.log('Submitted from person index:', personIndex);
+      console.log('Total persons:', currentPersons.length);
+      console.log('Is group booking:', currentAppointment?.is_group_booking);
+      
+      try {
+        if (currentAppointment?.is_group_booking) {
+          // For group bookings, save ALL persons' reschedule data
+          console.log('Submitting reschedule for GROUP booking - saving all persons');
+          
+          // Validate and prepare data for all persons
+          const personsToUpdate = [];
+          
+          for (let i = 0; i < currentPersons.length; i++) {
+            const data = personFormData[i];
+            const person = currentPersons[i];
+            const personLabel = person.person_name || `Person ${i + 1}`;
+            
+            console.log(`\n--- Validating Person ${i + 1} (${personLabel}) ---`);
+            console.log('Form data:', JSON.stringify(data, null, 2));
+            console.log('Person ID:', person.id);
+            
+            // Defensive validation - ensure all required fields exist
+            if (!data) {
+              console.error(`ERROR: personFormData[${i}] is undefined or null`);
+              showAlertModal(`Form data missing for ${personLabel}. Please ensure all fields are filled and try again.`, 'Incomplete Data');
+              return;
+            }
+            
+            if (!data.barber) {
+              console.error(`ERROR: Person ${i + 1} missing barber`);
+              showAlertModal(`${personLabel} must select a barber.`, 'Missing Barber');
+              return;
+            }
+            
+            if (!data.date) {
+              console.error(`ERROR: Person ${i + 1} missing date`);
+              showAlertModal(`${personLabel} must have a date selected.`, 'Missing Date');
+              return;
+            }
+            
+            if (!data.hour || !data.minute) {
+              console.error(`ERROR: Person ${i + 1} missing time - hour: ${data.hour}, minute: ${data.minute}`);
+              showAlertModal(`${personLabel} must select a time.`, 'Missing Time');
+              return;
+            }
+            
+            if (!data.reasonSelect) {
+              console.error(`ERROR: Person ${i + 1} missing reason`);
+              showAlertModal(`${personLabel} must select a reason.`, 'Missing Reason');
+              return;
+            }
+            
+            if (data.reasonSelect === 'Others' && (!data.otherReason || data.otherReason.trim() === '')) {
+              console.error(`ERROR: Person ${i + 1} selected "Others" but didn't provide reason text`);
+              showAlertModal(`${personLabel} must specify the "Others" reason.`, 'Missing Reason Details');
+              return;
+            }
+            
+            if (!person.id) {
+              console.error(`ERROR: Person ${i + 1} has no database ID`);
+              showAlertModal(`Database error for ${personLabel}. Please refresh the page and try again.`, 'Database Error');
+              return;
+            }
+            
+            const hour = data.hour;
+            const minute = data.minute;
+            const timeStr = `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}:00`;
+            
+            // Combine reason from dropdown and "Others" input
+            const reason = data.reasonSelect === 'Others' 
+              ? `Others: ${data.otherReason.trim()}` 
+              : data.reasonSelect;
+
+            // Validate that booking time is not in the past
+            const now = new Date();
+            const bookingDateTime = new Date(data.date + 'T' + timeStr);
+            
+            console.log('Time validation:', {
+              bookingDateTime: bookingDateTime.toISOString(),
+              now: now.toISOString(),
+              isPast: bookingDateTime <= now
+            });
+            
+            if (bookingDateTime <= now) {
+              console.error(`ERROR: Person ${i + 1} selected past time`);
+              showAlertModal(
+                `Cannot reschedule for ${personLabel}: The selected time (${formatDate(data.date)} at ${formatTimeDisplay(timeStr)}) has already passed. Please select a future date and time.`,
+                'Past Time Selected'
+              );
+              return;
+            }
+            
+            console.log(`✓ Person ${i + 1} validation passed`);
+            
+            personsToUpdate.push({
+              person: person,
+              barber: data.barber,
+              date: data.date,
+              timeStr: timeStr,
+              reason: reason
+            });
+          }
+          
+          console.log('\n=== ALL VALIDATIONS PASSED ===');
+          console.log('Persons to update:', personsToUpdate.length);
+          
+          // Update all persons in database
+          for (let i = 0; i < personsToUpdate.length; i++) {
+            const updateInfo = personsToUpdate[i];
+            const personLabel = updateInfo.person.person_name || `Person ${i + 1}`;
+            const rescheduleNotes = `[RESCHEDULE] Date: ${updateInfo.date}, Time: ${updateInfo.timeStr}, Barber: ${updateInfo.barber}, Reason: ${updateInfo.reason}`;
+            
+            console.log(`\n--- Updating Person ${i + 1} (${personLabel}) in database ---`);
+            console.log('Person ID:', updateInfo.person.id);
+            console.log('New barber:', updateInfo.barber);
+            console.log('Reschedule notes:', rescheduleNotes);
+            
+            const { data: updateData, error: personError } = await supabaseClient
+              .from('appointment_persons')
+              .update({
+                notes: rescheduleNotes
+              })
+              .eq('id', updateInfo.person.id)
+              .select();
+
+            if (personError) {
+              console.error(`ERROR updating person ${i + 1}:`, personError);
+              showAlertModal(`Failed to update ${personLabel}. Error: ${personError.message}`, 'Database Error');
+              throw personError;
+            }
+            
+            console.log(`✓ Person ${i + 1} updated successfully in database`);
+            console.log('Update result:', updateData);
+            
+            if (!updateData || updateData.length === 0) {
+              console.error(`WARNING: Update returned no rows for person ${i + 1}`);
+              showAlertModal(`Update may have failed for ${personLabel}. No rows were updated.`, 'Update Warning');
+            }
+          }
+
+          console.log('\n=== Updating main appointment status ===');
+          
+          // Update main appointment status to pending
+          const { error } = await supabaseClient
+            .from('appointments')
+            .update({
+              status: 'pending',
+              notes: `[RESCHEDULE] Group booking - check individual person notes for details`
+            })
+            .eq('id', currentAppointmentId);
+
+          if (error) {
+            console.error('ERROR updating main appointment:', error);
+            showAlertModal(`Failed to update appointment status. Error: ${error.message}`, 'Database Error');
+            throw error;
+          }
+          
+          console.log('✓ Main appointment updated successfully');
+        } else {
+          // Single person booking - store request in appointments.notes, do not change schedule until approved
+          console.log('Submitting reschedule for SINGLE booking');
+
+          const data = personFormData[0];
+          if (!data) {
+            showAlertModal('Form data missing. Please fill in all fields and try again.', 'Incomplete Data');
+            return;
+          }
+
+          if (!data.barber) {
+            showAlertModal('Please select a barber.', 'Missing Barber');
+            return;
+          }
+
+          if (!data.date) {
+            showAlertModal('Please select a date.', 'Missing Date');
+            return;
+          }
+
+          if (!data.hour || !data.minute) {
+            showAlertModal('Please select a time.', 'Missing Time');
+            return;
+          }
+
+          if (!data.reasonSelect) {
+            showAlertModal('Please select a reason.', 'Missing Reason');
+            return;
+          }
+
+          if (data.reasonSelect === 'Others' && (!data.otherReason || data.otherReason.trim() === '')) {
+            showAlertModal('Please specify the "Others" reason.', 'Missing Reason Details');
+            return;
+          }
+
+          const timeStr = `${String(data.hour).padStart(2, '0')}:${String(data.minute).padStart(2, '0')}:00`;
+          const reason = data.reasonSelect === 'Others'
+            ? `Others: ${data.otherReason.trim()}`
+            : data.reasonSelect;
+
+          const now = new Date();
+          const bookingDateTime = new Date(data.date + 'T' + timeStr);
+          if (bookingDateTime <= now) {
+            showAlertModal(
+              `Cannot reschedule: The selected time (${formatDate(data.date)} at ${formatTimeDisplay(timeStr)}) has already passed. Please select a future date and time.`,
+              'Past Time Selected'
+            );
+            return;
+          }
+
+          const rescheduleNotes = `[RESCHEDULE] Date: ${data.date}, Time: ${timeStr}, Barber: ${data.barber}, Reason: ${reason}`;
+
+          const { error } = await supabaseClient
+            .from('appointments')
+            .update({
+              status: 'pending',
+              notes: rescheduleNotes
+            })
+            .eq('id', currentAppointmentId);
+
+          if (error) {
+            console.error('ERROR updating main appointment:', error);
+            showAlertModal(`Failed to submit reschedule request. Error: ${error.message}`, 'Database Error');
+            throw error;
+          }
+        }
+
+        showAlertModal(
+          'Reschedule request submitted successfully! Please wait for approval.', 
+          'Success',
+          () => {
+            window.location.href = 'bookinghistory.html';
+          }
+        );
+
+      } catch (error) {
+        console.error('Error submitting reschedule request:', error);
+        showAlertModal(`Error submitting request: ${error.message || 'Please try again.'}`, 'Error');
+      }
+    }
+
+    // Update reschedule summary
+    function updateRescheduleSummary(personIndex) {
+      const summaryContent = document.getElementById('summaryContent');
+      const person = currentPersons[personIndex];
+      const data = personFormData[personIndex];
+      
+      if (!person || !currentAppointment) {
+        summaryContent.innerHTML = '<p style="text-align: center; color: #999; padding: 20px;">Fill in the form to see summary</p>';
+        return;
+      }
+      
+      // Format current appointment time
+      const currentTimeParts = person.appointment_time.split(':');
+      let currentHour = parseInt(currentTimeParts[0]);
+      const currentMinute = currentTimeParts[1];
+      const currentAmpm = currentHour >= 12 ? 'PM' : 'AM';
+      if (currentHour > 12) currentHour -= 12;
+      if (currentHour === 0) currentHour = 12;
+      const currentTimeFormatted = `${currentHour}:${currentMinute} ${currentAmpm}`;
+      
+      // Format new time if available
+      let newTimeFormatted = 'Not selected';
+      if (data.hour && data.minute) {
+        let newHour = parseInt(data.hour);
+        const newAmpm = newHour >= 12 ? 'PM' : 'AM';
+        if (newHour > 12) newHour -= 12;
+        if (newHour === 0) newHour = 12;
+        newTimeFormatted = `${newHour}:${data.minute} ${newAmpm}`;
+      }
+      
+      // Format dates
+      const currentDate = currentAppointment.appointment_date ? formatDate(currentAppointment.appointment_date) : 'N/A';
+      const newDate = data.date ? formatDate(data.date) : 'Not selected';
+      
+      // Get reason
+      let reasonText = 'Not selected';
+      if (data.reasonSelect) {
+        reasonText = data.reasonSelect === 'Others' 
+          ? (data.otherReason ? `Others: ${data.otherReason}` : 'Others (specify reason)')
+          : data.reasonSelect;
+      }
+      
+      let html = `
+        <div class="summary-section">
+          <h4>Current Appointment</h4>
+          <div class="summary-row">
+            <span class="summary-label">Person:</span>
+            <span class="summary-value">${person.person_name || 'N/A'}</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Barber:</span>
+            <span class="summary-value">${person.barber_name}</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Date:</span>
+            <span class="summary-value">${currentDate}</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Time:</span>
+            <span class="summary-value">${currentTimeFormatted}</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Service:</span>
+            <span class="summary-value">${person.service || 'Haircut'}</span>
+          </div>
+        </div>
+        
+        <div class="summary-arrow">↓</div>
+        
+        <div class="summary-section">
+          <h4>New Appointment Details</h4>
+          <div class="summary-row ${data.barber && data.barber !== person.barber_name ? 'highlight' : ''}">
+            <span class="summary-label">Barber:</span>
+            <span class="summary-value">${data.barber || 'Not selected'}</span>
+          </div>
+          <div class="summary-row ${data.date && data.date !== currentAppointment.appointment_date ? 'highlight' : ''}">
+            <span class="summary-label">Date:</span>
+            <span class="summary-value">${newDate}</span>
+          </div>
+          <div class="summary-row ${data.hour && data.minute ? 'highlight' : ''}">
+            <span class="summary-label">Time:</span>
+            <span class="summary-value">${newTimeFormatted}</span>
+          </div>
+          <div class="summary-row">
+            <span class="summary-label">Reason:</span>
+            <span class="summary-value" style="font-size: 13px;">${reasonText}</span>
+          </div>
+        </div>
+      `;
+      
+      summaryContent.innerHTML = html;
+    }
+
+    // Handle Action Dropdown (Reschedule or Cancellation)
+    document.getElementById('actionSelect').addEventListener('change', (e) => {
+      if (e.target.value === 'cancel') {
+        window.location.href = `cancel.html?id=${currentAppointmentId}`;
+      }
+    });
+
+    // Initialize on DOM ready
+    document.addEventListener('DOMContentLoaded', function() {
+      console.log('DOM loaded, initializing reschedule page');
+      loadAppointmentDetails();
+    });
+
+    // Modal functions
+    function showAlertModal(message, title = 'Notice', callback = null) {
+      document.getElementById('alertModalTitle').textContent = title;
+      document.getElementById('alertModalMessage').textContent = message;
+      document.getElementById('alertModal').style.display = 'block';
+      window.alertModalCallback = callback;
+    }
+
+    function closeAlertModal() {
+      document.getElementById('alertModal').style.display = 'none';
+      if (window.alertModalCallback && typeof window.alertModalCallback === 'function') {
+        window.alertModalCallback();
+        window.alertModalCallback = null;
+      }
+    }
+
+    window.addEventListener('click', function(event) {
+      const modal = document.getElementById('alertModal');
+      if (event.target === modal) {
+        closeAlertModal();
+      }
+    });
+  </script>
+
+  <!-- Alert Modal -->
+  <div id="alertModal" class="alert-modal" style="display: none;">
+    <div class="alert-modal-content">
+      <div class="alert-modal-header">
+        <h3 id="alertModalTitle">Alert</h3>
+      </div>
+      <div class="alert-modal-body">
+        <p id="alertModalMessage"></p>
+      </div>
+      <div class="alert-modal-footer">
+        <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

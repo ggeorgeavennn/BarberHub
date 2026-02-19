@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub - Login</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+</head>
+<body>
+  <div class="container">
+    <h1>Login</h1>
+    <form id="loginForm" action="dashboard.html" method="post">
+      <label>Email or Username</label>
+      <input type="text" id="loginIdentifier" name="username" required>
+      
+      <label>Password</label>
+      <input type="password" id="loginPassword" name="password" required>
+
+      <label>One-Time Passcode (6 digits)</label>
+      <div class="otp-row">
+        <input
+          type="text"
+          id="loginOtp"
+          inputmode="numeric"
+          pattern="\d{6}"
+          maxlength="6"
+          placeholder="Enter 6-digit code"
+          required
+          disabled>
+        <button type="button" id="loginSendOtpBtn" disabled>Send</button>
+      </div>
+      
+      <button type="submit" id="loginSubmitBtn" disabled>Login</button>
+      <p>Don't have an account? <a href="register.html" style="color: blue;">Sign Up</a></p>
+      <div style="margin-top:12px;">
+        <a href="dashboard.html" class="back-dashboard-btn" style="display:inline-block;padding:8px 14px;border-radius:6px;background:#f1f1f1;color:#333;text-decoration:none;transition:background 0.3s ease;">Back to Dashboard</a>
+      </div>
+    </form>
+  </div>
+  <script>    // ============================================
+    // OTP TOGGLE - Set to false to disable OTP for testing
+    // ============================================
+    const ENABLE_OTP = false; // Change to true to enable OTP
+    // ============================================
+    (function() {
+      const identifier = document.getElementById('loginIdentifier');
+      const password = document.getElementById('loginPassword');
+      const otpInput = document.getElementById('loginOtp');
+      const sendBtn = document.getElementById('loginSendOtpBtn');
+      const submitBtn = document.getElementById('loginSubmitBtn');
+      const form = document.getElementById('loginForm');
+
+      let otpSent = true;
+      let countdownInterval = null;
+      let remaining = 0;
+
+      function isSixDigits(value) { return /^\d{6}$/.test(value); }
+      function canEnableSend() { return identifier.value.trim().length > 0; }
+      function updateSubmitState() {
+        submitBtn.disabled = !(otpSent && isSixDigits(otpInput.value));
+        otpInput.disabled = !otpSent;
+      }
+      function updateSendState() {
+        if (remaining > 0) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = `Resend (${remaining}s)`;
+        } else {
+          sendBtn.disabled = !canEnableSend();
+          sendBtn.textContent = otpSent ? 'Resend' : 'Send';
+        }
+      }
+      function startTimer(seconds) {
+        remaining = seconds;
+        updateSendState();
+        if (countdownInterval) clearInterval(countdownInterval);
+        countdownInterval = setInterval(() => {
+          remaining -= 1;
+          updateSendState();
+          if (remaining <= 0) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+            updateSendState();
+          }
+        }, 1000);
+      }
+
+      identifier.addEventListener('input', () => {
+        updateSendState();
+        updateSubmitState();
+      });
+      otpInput.addEventListener('input', () => {
+        // Strip non-digits proactively
+        otpInput.value = otpInput.value.replace(/\D/g, '').slice(0, 6);
+        updateSubmitState();
+      });
+      sendBtn.addEventListener('click', async () => {
+        if (!canEnableSend()) return;
+        
+        const userIdentifier = identifier.value.trim();
+        showButtonLoading(sendBtn, 'Checking...');
+        
+        try {
+          // First, check if account exists
+          let accountExists = false;
+          
+          // Check hardcoded staff accounts
+          const staffAccounts = ['admin', 'barber1', 'barber2', 'barber3', 'barber4', 'cashier1', 'cashier2'];
+          if (staffAccounts.includes(userIdentifier)) {
+            accountExists = true;
+          } else {
+            // Check customer database
+            const { data: customer, error: dbError } = await supabaseClient
+              .from('customers')
+              .select('id, email')
+              .eq('email', userIdentifier)
+              .maybeSingle();
+            
+            if (customer) {
+              accountExists = true;
+            }
+          }
+          
+          // If account doesn't exist, show error and stop
+          if (!accountExists) {
+            hideButtonLoading(sendBtn);
+            showAlertModal('There is no account associated with this email or username. Please register first or check your credentials.', 'Account Not Found');
+            return;
+          }
+          
+          // Account exists, proceed to send OTP
+          showButtonLoading(sendBtn, 'Sending...');
+          
+          // Skip OTP if disabled
+          if (!ENABLE_OTP) {
+            otpSent = true;
+            otpInput.disabled = false;
+            otpInput.value = '000000'; // Auto-fill dummy OTP
+            hideButtonLoading(sendBtn);
+            sendBtn.disabled = true;
+            sendBtn.textContent = 'OTP Disabled (Testing Mode)';
+            updateSubmitState();
+            showAlertModal('OTP is disabled for testing. You can now login.', 'Testing Mode');
+            return;
+          }
+          
+          // Call Supabase Edge Function to send OTP
+          const response = await fetch(`${supabaseClient.supabaseUrl}/functions/v1/send-otp`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${supabaseClient.supabaseKey}`
+            },
+            body: JSON.stringify({
+              email: userIdentifier,
+              purpose: 'login'
+            })
+          });
+          
+          const result = await response.json();
+          
+          if (result.success) {
+            otpSent = true;
+            otpInput.disabled = false;
+            hideButtonLoading(sendBtn);
+            startTimer(300); // 5 minutes
+            updateSubmitState();
+            showAlertModal('OTP sent! Please check your email inbox.', 'OTP Sent');
+          } else {
+            hideButtonLoading(sendBtn);
+            showAlertModal('Failed to send OTP. Please try again.', 'Error');
+          }
+        } catch (err) {
+          console.error('OTP send error:', err);
+          hideButtonLoading(sendBtn);
+          showAlertModal('Failed to send OTP. Please check your connection.', 'Connection Error');
+        }
+      });
+      // Add click event listener to submit button for validation
+      submitBtn.addEventListener('click', (e) => {
+        if (submitBtn.disabled) {
+          e.preventDefault();
+          if (!otpSent) {
+            showAlertModal('Please press the "Send" button to receive your OTP first.', 'OTP Required');
+          } else if (!isSixDigits(otpInput.value)) {
+            showAlertModal('Please enter the 6-digit OTP code before logging in.', 'Invalid OTP');
+          }
+          return false;
+        }
+      });
+
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        // Check if OTP was sent and entered
+        if (!otpSent) {
+          showAlertModal('Please press the "Send" button to receive your OTP first.', 'OTP Required');
+          return;
+        }
+        
+        if (!isSixDigits(otpInput.value)) {
+          showAlertModal('Please enter the 6-digit OTP code before logging in.', 'Invalid OTP');
+          return;
+        }
+        
+        showButtonLoading(submitBtn, 'Logging in...');
+        
+        // Get form values
+        const username = identifier.value.trim();
+        const userPassword = password.value.trim();
+        const enteredOtp = otpInput.value.trim();
+        
+        // Skip OTP verification if disabled
+        if (!ENABLE_OTP) {
+          // Skip OTP verification, proceed directly to login
+        } else {
+          // Verify OTP from database for ALL users (staff and customers)
+          const { data: otpRecord, error: otpError } = await supabaseClient
+            .from('otp_codes')
+            .select('*')
+            .eq('email', username)
+            .eq('otp_code', enteredOtp)
+            .eq('purpose', 'login')
+            .eq('verified', false)
+            .gt('expires_at', new Date().toISOString())
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .single();
+
+          if (otpError || !otpRecord) {
+            hideButtonLoading(submitBtn);
+            showAlertModal('Invalid or expired OTP. Please request a new code.', 'Invalid OTP');
+            return;
+          }
+
+          // Mark OTP as verified
+          await supabaseClient
+            .from('otp_codes')
+            .update({ verified: true })
+            .eq('id', otpRecord.id);
+        }
+        
+        // Check hardcoded credentials (admin, barbers, cashiers)
+        if (username === 'admin' && userPassword === 'admin') {
+          // Admin login
+          localStorage.setItem('isLoggedIn', 'true');
+          localStorage.setItem('userType', 'admin');
+          localStorage.setItem('userId', 'admin');
+          window.location.href = 'admin.html?user=admin';
+          return;
+        } else if ((username === 'barber1' && userPassword === 'barber1') ||
+                   (username === 'barber2' && userPassword === 'barber2') ||
+                   (username === 'barber3' && userPassword === 'barber3') ||
+                   (username === 'barber4' && userPassword === 'barber4')) {
+          // Barber login
+          localStorage.setItem('isLoggedIn', 'true');
+          localStorage.setItem('userType', 'barber');
+          localStorage.setItem('userId', username);
+          window.location.href = 'barber.html?barber=' + username;
+          return;
+        } else if ((username === 'cashier1' && userPassword === 'cashier1') ||
+                   (username === 'cashier2' && userPassword === 'cashier2')) {
+          // Cashier login
+          localStorage.setItem('isLoggedIn', 'true');
+          localStorage.setItem('userType', 'cashier');
+          localStorage.setItem('userId', username);
+          window.location.href = 'cashier.html?cashier=' + username;
+          return;
+        }
+
+        // For customer login
+        try {
+          // Check customer database
+          const { data: customer, error: dbError } = await supabaseClient
+            .from('customers')
+            .select('*')
+            .eq('email', username)
+            .single();
+
+          if (dbError || !customer) {
+            hideButtonLoading(submitBtn);
+            showAlertModal('Invalid email or password. Please try again or register.', 'Login Failed');
+            return;
+          }
+
+          // Verify password (simple base64 decode for demo)
+          const storedPassword = atob(customer.password_hash);
+          if (storedPassword !== userPassword) {
+            hideButtonLoading(submitBtn);
+            showAlertModal('Invalid email or password. Please try again.', 'Login Failed');
+            return;
+          }
+
+          // Customer login successful
+          localStorage.setItem('isLoggedIn', 'true');
+          localStorage.setItem('userType', 'customer');
+          localStorage.setItem('userId', customer.id);
+          localStorage.setItem('customerName', customer.name);
+          localStorage.setItem('customerEmail', customer.email);
+          localStorage.setItem('userEmail', customer.email); // Also set userEmail for consistency
+          window.location.href = 'customer.html';
+
+        } catch (err) {
+          console.error('Login error:', err);
+          hideButtonLoading(submitBtn);
+          showAlertModal('An error occurred during login. Please try again.', 'Login Error');
+        }
+      });
+
+      // Initialize states
+      updateSendState();
+      updateSubmitState();
+    })();
+  </script>
+
+  <!-- Alert Modal -->
+  <div id="alertModal" class="alert-modal">
+    <div class="alert-modal-content">
+      <div class="alert-modal-header">
+        <h3 id="alertModalTitle">Notice</h3>
+      </div>
+      <div class="alert-modal-body">
+        <p id="alertModalMessage"></p>
+      </div>
+      <div class="alert-modal-footer">
+        <button class="alert-modal-btn" onclick="document.getElementById('alertModal').style.display='none'">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+  .alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+  .alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+  @keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .alert-modal-header { padding: 20px; background: #1c1c1c; color: #fff; border-radius: 12px 12px 0 0; }
+  .alert-modal-header h3 { margin: 0; font-size: 18px; }
+  .alert-modal-body { padding: 20px 30px; }
+  .alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+  .alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+  .alert-modal-btn { background: #1c1c1c; color: #fff; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; transition: background 0.3s ease; }
+  .alert-modal-btn:hover { background: #333333; }
+  .back-dashboard-btn:hover { background: #e0e0e0 !important; }
+  </style>
+
+  <script>
+  function showAlertModal(message, title = 'Notice') {
+    document.getElementById('alertModalTitle').textContent = title;
+    document.getElementById('alertModalMessage').textContent = message;
+    document.getElementById('alertModal').style.display = 'block';
+  }
+  </script>
+</body>
+</html>

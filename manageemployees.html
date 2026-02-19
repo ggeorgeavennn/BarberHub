@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub – Manage Employees</title>
+  <link rel="stylesheet" href="css/manageemployees.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Cropper.js -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #ffffff; color: #1c1c1c; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #ffffff; color: #1c1c1c; border: 2px solid #e0e0e0; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+#confirmModalConfirmBtn:hover { background: #dc3545; color: #fff; border-color: #dc3545; }
+
+/* Profile Image Edit Styles */
+.profile-image-container {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.profile-image-container img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-edit-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.profile-image-container:hover .image-edit-overlay {
+  opacity: 1;
+}
+
+.edit-image-btn {
+  background: #fff;
+  color: #333;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-image-btn:hover {
+  background: #f0f0f0;
+}
+
+/* Crop Modal */
+.crop-modal {
+  display: none;
+  position: fixed;
+  z-index: 10001;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0,0,0,0.8);
+}
+
+.crop-modal-content {
+  background-color: #ffffff;
+  margin: 2% auto;
+  padding: 20px;
+  border-radius: 12px;
+  width: 90%;
+  max-width: 700px;
+  max-height: 90vh;
+  overflow: auto;
+}
+
+.crop-container {
+  max-height: 500px;
+  margin: 20px 0;
+}
+
+.crop-container img {
+  max-width: 100%;
+}
+
+.crop-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 15px;
+}
+
+.crop-btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.crop-btn.primary {
+  background: #ffffff;
+  color: #1c1c1c;
+}
+
+.crop-btn.primary:hover {
+  background: #333333;
+}
+
+.crop-btn.secondary {
+  background: #6c757d;
+  color: #1c1c1c;
+}
+
+.crop-btn.secondary:hover {
+  background: #5a6268;
+}
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Manage Employees</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Back Button Container -->
+  <div style="max-width: 1200px; margin: 0 auto; padding: 20px 20px 0; text-align: right;">
+    <button id="empBackBtn" style="background: #000; border: 1px solid #000; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #fff; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" onmouseover="this.style.background='#333';" onmouseout="this.style.background='#000';">
+      Back
+    </button>
+  </div>
+
+  <!-- Main Container -->
+  <div class="main-flex">
+    <div class="booking-container">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <h3>Team Members</h3>
+        <button id="addEmployeeBtn" style="padding: 4px; background: transparent; border: none; cursor: pointer;" title="Add Employee">
+          <img src="images/add-user.png" alt="Add Employee" style="width: 24px; height: 24px;">
+        </button>
+      </div>
+      
+      <!-- Employee Cards Grid -->
+      <div class="employee-grid">
+        
+        <!-- Barber 1 -->
+        <div class="employee-card" data-employee="Barber 1">
+          <div class="role-tag barber">BARBER</div>
+          <div class="edit-delete-icons">
+            <img src="images/pencil.png" alt="Edit" class="edit-icon" onclick="editEmployee('Barber 1')">
+            <img src="images/delete.png" alt="Delete" class="delete-icon" onclick="deleteEmployee('Barber 1')">
+          </div>
+          <img src="images/User.png" alt="Barber 1" class="profile-img">
+          <h4>Barber 1</h4>
+          <p>Senior Barber</p>
+          <button class="view-details-btn">View Details</button>
+        </div>
+
+        <!-- Barber 2 -->
+        <div class="employee-card" data-employee="Barber 2">
+          <div class="role-tag barber">BARBER</div>
+          <div class="edit-delete-icons">
+            <img src="images/pencil.png" alt="Edit" class="edit-icon" onclick="editEmployee('Barber 2')">
+            <img src="images/delete.png" alt="Delete" class="delete-icon" onclick="deleteEmployee('Barber 2')">
+          </div>
+          <img src="images/User.png" alt="Barber 2" class="profile-img">
+          <h4>Barber 2</h4>
+          <p>Senior Barber</p>
+          <button class="view-details-btn">View Details</button>
+        </div>
+
+        <!-- Barber 3 -->
+        <div class="employee-card" data-employee="Barber 3">
+          <div class="role-tag barber">BARBER</div>
+          <div class="edit-delete-icons">
+            <img src="images/pencil.png" alt="Edit" class="edit-icon" onclick="editEmployee('Barber 3')">
+            <img src="images/delete.png" alt="Delete" class="delete-icon" onclick="deleteEmployee('Barber 3')">
+          </div>
+          <img src="images/User.png" alt="Barber 3" class="profile-img">
+          <h4>Barber 3</h4>
+          <p>Junior Barber</p>
+          <button class="view-details-btn">View Details</button>
+        </div>
+
+        <!-- Cashier -->
+        <div class="employee-card" data-employee="Sarah Davis">
+          <div class="role-tag cashier">CASHIER</div>
+          <div class="edit-delete-icons">
+            <img src="images/pencil.png" alt="Edit" class="edit-icon" onclick="editEmployee('Sarah Davis')">
+            <img src="images/delete.png" alt="Delete" class="delete-icon" onclick="deleteEmployee('Sarah Davis')">
+          </div>
+          <img src="images/User.png" alt="Cashier" class="profile-img">
+          <h4>Sarah Davis</h4>
+          <p>Senior Cashier</p>
+          <button class="view-details-btn">View Details</button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Employee Details Modal -->
+  <div id="employeeModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <span class="close">&times;</span>
+      <div class="modal-header">
+        <img id="modalImage" src="" alt="Employee" class="modal-image">
+        <div class="modal-info">
+          <div id="modalRole" class="modal-role"></div>
+          <h2 id="modalName"></h2>
+          <p id="modalExperience"></p>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div class="detail-row">
+          <span class="detail-label">Years of Experience:</span>
+          <span id="modalYears" class="detail-value"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Age:</span>
+          <span id="modalAge" class="detail-value"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Email Address:</span>
+          <span id="modalEmail" class="detail-value"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Contact Number:</span>
+          <span id="modalContact" class="detail-value"></span>
+        </div>
+        <div class="detail-row">
+          <span class="detail-label">Address:</span>
+          <span id="modalAddress" class="detail-value"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Employee Modal -->
+  <div id="editModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <span class="close" id="editClose">&times;</span>
+      <div class="modal-header">
+        <h2>Edit Employee</h2>
+      </div>
+      <div class="modal-body">
+        <form id="editForm">
+          <!-- Profile Image with Edit Button -->
+          <div class="profile-image-container" id="editImageContainer">
+            <img id="editProfileImage" src="images/User.png" alt="Profile">
+            <div class="image-edit-overlay">
+              <button type="button" class="edit-image-btn" id="triggerImageUpload">
+                <span>✏️</span> Edit
+              </button>
+            </div>
+          </div>
+          <input type="file" id="editImageInput" accept="image/*" style="display: none;">
+          
+          <div class="form-group">
+            <label for="editName">Name:</label>
+            <input type="text" id="editName" name="name" required>
+          </div>
+          <div class="form-group">
+            <label for="editRole">Role:</label>
+            <select id="editRole" name="role" required>
+              <option value="BARBER">Barber</option>
+              <option value="CASHIER">Cashier</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editExperience">Experience Level:</label>
+            <select id="editExperience" name="experience" required>
+              <option value="Junior Barber">Junior Barber</option>
+              <option value="Senior Barber">Senior Barber</option>
+              <option value="Junior Cashier">Junior Cashier</option>
+              <option value="Senior Cashier">Senior Cashier</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editYears">Years of Experience:</label>
+            <input type="number" id="editYears" name="years" min="0" required>
+          </div>
+          <div class="form-group">
+            <label for="editAge">Age:</label>
+            <input type="number" id="editAge" name="age" min="18" max="100" required>
+          </div>
+          <div class="form-group">
+            <label for="editEmail">Email Address:</label>
+            <input type="email" id="editEmail" name="email" required>
+          </div>
+          <div class="form-group">
+            <label for="editContact">Contact Number:</label>
+            <input type="tel" id="editContact" name="contact" required>
+          </div>
+          <div class="form-group">
+            <label for="editAddress">Address:</label>
+            <input type="text" id="editAddress" name="address" required>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn secondary" onclick="closeEditModal()">Cancel</button>
+            <button type="submit" class="btn primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Employee Modal -->
+  <div id="addModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <span class="close" id="addClose">&times;</span>
+      <div class="modal-header">
+        <h2>Add New Employee</h2>
+      </div>
+      <div class="modal-body">
+        <form id="addForm">
+          <div class="form-group">
+            <label for="addImage">Profile Picture:</label>
+            <input type="file" id="addImage" name="image" accept="image/*" onchange="previewImage(this)">
+            <div id="imagePreview" class="image-preview"></div>
+          </div>
+          <div class="form-group">
+            <label for="addName">Name:</label>
+            <input type="text" id="addName" name="name" required>
+          </div>
+          <div class="form-group">
+            <label for="addRole">Role:</label>
+            <select id="addRole" name="role" required onchange="updateExperienceOptions()">
+              <option value="">Select Role</option>
+              <option value="BARBER">Barber</option>
+              <option value="CASHIER">Cashier</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="addExperience">Experience Level:</label>
+            <select id="addExperience" name="experience" required>
+              <option value="">Select Experience Level</option>
+              <option value="Junior Barber">Junior Barber</option>
+              <option value="Senior Barber">Senior Barber</option>
+              <option value="Junior Cashier">Junior Cashier</option>
+              <option value="Senior Cashier">Senior Cashier</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="addYears">Years of Experience:</label>
+            <input type="number" id="addYears" name="years" min="0" required>
+          </div>
+          <div class="form-group">
+            <label for="addAge">Age:</label>
+            <input type="number" id="addAge" name="age" min="18" max="100" required>
+          </div>
+          <div class="form-group">
+            <label for="addEmail">Email Address:</label>
+            <input type="email" id="addEmail" name="email" required>
+          </div>
+          <div class="form-group">
+            <label for="addContact">Contact Number:</label>
+            <input type="tel" id="addContact" name="contact" required>
+          </div>
+          <div class="form-group">
+            <label for="addAddress">Address:</label>
+            <input type="text" id="addAddress" name="address" required>
+          </div>
+          <div class="form-actions">
+            <button type="button" class="btn secondary" onclick="closeAddModal()">Cancel</button>
+            <button type="submit" class="btn primary">Add Employee</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Load employees from database
+    let employees = {};
+
+    async function loadEmployees() {
+      console.log('Loading employees from database...');
+      try {
+        const { data: barbersData, error } = await supabaseClient
+          .from('barbers')
+          .select('*')
+          .eq('status', 'active');
+
+        if (error) {
+          console.error('Error loading employees:', error);
+          return;
+        }
+
+        console.log('Barbers data from database:', barbersData);
+        console.log('Number of barbers:', barbersData ? barbersData.length : 0);
+
+        // Get existing grid
+        const grid = document.querySelector('.employee-grid');
+        
+        // Remove all existing barber cards (not cashier)
+        const existingBarberCards = grid.querySelectorAll('.employee-card[data-employee]:not([data-employee="Sarah Davis"])');
+        existingBarberCards.forEach(card => card.remove());
+        
+        // Build employees object and create cards from database
+        if (barbersData && barbersData.length > 0) {
+          // Get cashier card to insert barbers before it
+          const cashierCard = grid.querySelector('.employee-card[data-employee="Sarah Davis"]');
+          
+          barbersData.forEach((barber) => {
+            console.log('Processing barber:', barber.name);
+            employees[barber.name] = {
+              id: barber.id,
+              username: barber.username,
+              role: 'BARBER',
+              image: barber.profile_image_url || 'images/User.png',
+              profile_image_url: barber.profile_image_url,
+              name: barber.name,
+              experience: barber.experience_level || 'Senior Barber',
+              years: barber.years_of_experience || 2,
+              age: barber.age || 'N/A',
+              email: barber.email || `${barber.name.toLowerCase().replace(/ /g, '.')}@barberhub.com`,
+              contact: barber.phone || '0927 123 4567',
+              address: barber.address || '123 Main St, City',
+              schedule: barber.schedule || 'Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday'
+            };
+            
+            // Create new card element
+            const card = document.createElement('div');
+            card.className = 'employee-card';
+            card.setAttribute('data-employee', barber.name);
+            card.innerHTML = `
+              <div class="role-tag barber">BARBER</div>
+              <div class="edit-delete-icons">
+                <img src="images/pencil.png" alt="Edit" class="edit-icon" onclick="editEmployee('${barber.name}')">
+                <img src="images/delete.png" alt="Delete" class="delete-icon" onclick="deleteEmployee('${barber.name}')">
+              </div>
+              <img src="${barber.profile_image_url || 'images/User.png'}" alt="${barber.name}" class="profile-img">
+              <h4>${barber.name}</h4>
+              <p>${barber.experience_level || 'Senior Barber'}</p>
+              <button class="view-details-btn">View Details</button>
+            `;
+            
+            // Add click event to view details button
+            card.querySelector('.view-details-btn').addEventListener('click', function() {
+              viewDetails(barber.name);
+            });
+            
+            // Insert before cashier card
+            if (cashierCard) {
+              grid.insertBefore(card, cashierCard);
+            } else {
+              grid.appendChild(card);
+            }
+          });
+        }
+        
+        // Also add cashier to employees object (static data)
+        employees['Sarah Davis'] = {
+          role: 'CASHIER',
+          image: 'images/User.png',
+          name: 'Sarah Davis',
+          experience: 'Senior Cashier',
+          years: '2',
+          age: '28',
+          email: 'sarah.davis@barberhub.com',
+          contact: '0927 456 7890',
+          address: '321 Ortigas Avenue, Pasig City, Metro Manila'
+        };
+
+        console.log('Final employees object:', employees);
+
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+
+    function calculateYears(createdAt) {
+      const created = new Date(createdAt);
+      const now = new Date();
+      const years = Math.floor((now - created) / (1000 * 60 * 60 * 24 * 365));
+      return years > 0 ? years.toString() : '1';
+    }
+
+    function createEmployeeCard(name, employee) {
+      const card = document.createElement('div');
+      card.className = 'employee-card';
+      card.setAttribute('data-employee', name);
+      card.innerHTML = `
+        <div class="role-tag barber">BARBER</div>
+        <div class="edit-delete-icons">
+          <img src="images/pencil.png" alt="Edit" class="edit-icon" onclick="editEmployee('${name}')">
+          <img src="images/delete.png" alt="Delete" class="delete-icon" onclick="deleteEmployee('${name}')">
+        </div>
+        <img src="${employee.image}" alt="${name}" class="profile-img">
+        <h4>${name}</h4>
+        <p>${employee.experience}</p>
+        <button class="view-details-btn">View Details</button>
+      `;
+
+      // Add click listener
+      card.querySelector('.view-details-btn').addEventListener('click', () => {
+        showEmployeeDetails(name);
+      });
+
+      return card;
+    }
+
+    function showEmployeeDetails(name) {
+      const employee = employees[name];
+      if (employee) {
+        document.getElementById('modalImage').src = employee.image;
+        document.getElementById('modalRole').textContent = employee.role;
+        document.getElementById('modalRole').className = `modal-role ${employee.role.toLowerCase()}`;
+        document.getElementById('modalName').textContent = employee.name;
+        document.getElementById('modalExperience').textContent = employee.experience;
+        document.getElementById('modalYears').textContent = employee.years;
+        document.getElementById('modalEmail').textContent = employee.email;
+        document.getElementById('modalContact').textContent = employee.contact;
+        document.getElementById('modalAddress').textContent = employee.address;
+        document.getElementById('employeeModal').style.display = 'block';
+      }
+    }
+
+    // Modal functionality
+    const modal = document.getElementById('employeeModal');
+    const closeBtn = document.querySelector('.close');
+
+    closeBtn.addEventListener('click', () => {
+      modal.style.display = 'none';
+    });
+
+    window.addEventListener('click', (event) => {
+      if (event.target === modal) {
+        modal.style.display = 'none';
+      }
+    });
+
+    // Back button behavior
+    (function(){
+      const btn = document.getElementById('empBackBtn');
+      const ref = document.referrer || '';
+      let target = '';
+      if (ref.includes('admin.html')) target = 'admin.html';
+      if (ref.includes('dashboard.html')) target = 'dashboard.html';
+      btn.addEventListener('click', () => {
+        if (target) { window.location.href = target; }
+        else if (history.length > 1) { history.back(); }
+        else { window.location.href = 'admin.html'; }
+      });
+    })();
+
+    // Manage Employees functionality
+    let currentEditingEmployee = null;
+
+    document.getElementById('addEmployeeBtn').addEventListener('click', () => {
+      document.getElementById('addModal').style.display = 'block';
+    });
+
+    // Close edit modal
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+      currentEditingEmployee = null;
+    }
+
+    // Close add modal
+    function closeAddModal() {
+      document.getElementById('addModal').style.display = 'none';
+      document.getElementById('addForm').reset();
+      document.getElementById('imagePreview').innerHTML = '';
+    }
+
+    // Add close button listeners for modals
+    document.getElementById('editClose').addEventListener('click', closeEditModal);
+    document.getElementById('addClose').addEventListener('click', closeAddModal);
+    document.querySelector('#employeeModal .close').addEventListener('click', closeDetailsModal);
+
+    // Preview uploaded image
+    function previewImage(input) {
+      const preview = document.getElementById('imagePreview');
+      if (input.files && input.files[0]) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          preview.innerHTML = `<img src="${e.target.result}" alt="Preview">`;
+        };
+        reader.readAsDataURL(input.files[0]);
+      }
+    }
+
+    // Helper function to calculate years
+    function calculateYears(createdDate) {
+      if (!createdDate) return '2';
+      const created = new Date(createdDate);
+      const now = new Date();
+      const years = now.getFullYear() - created.getFullYear();
+      return years > 0 ? years.toString() : '1';
+    }
+
+    // View Details Modal
+    function viewDetails(name) {
+      console.log('viewDetails called with name:', name);
+      console.log('employees object:', employees);
+      const emp = employees[name];
+      if (!emp) {
+        console.error('Employee not found:', name);
+        return;
+      }
+
+      console.log('Found employee:', emp);
+      document.getElementById('modalImage').src = emp.image;
+      document.getElementById('modalRole').textContent = emp.role;
+      document.getElementById('modalRole').className = `modal-role ${emp.role.toLowerCase()}`;
+      document.getElementById('modalName').textContent = emp.name;
+      document.getElementById('modalExperience').textContent = emp.experience;
+      document.getElementById('modalYears').textContent = emp.years + ' years';
+      document.getElementById('modalAge').textContent = emp.age;
+      document.getElementById('modalEmail').textContent = emp.email;
+      document.getElementById('modalContact').textContent = emp.contact;
+      document.getElementById('modalAddress').textContent = emp.address;
+
+      document.getElementById('employeeModal').style.display = 'flex';
+      console.log('Modal should be visible now');
+    }
+
+    function closeDetailsModal() {
+      document.getElementById('employeeModal').style.display = 'none';
+    }
+
+    // Edit Employee Modal
+    function editEmployee(name) {
+      console.log('editEmployee called with name:', name);
+      console.log('employees object:', employees);
+      const emp = employees[name];
+      if (!emp) {
+        console.error('Employee not found:', name);
+        return;
+      }
+
+      console.log('Found employee:', emp);
+      currentEditingEmployee = name;
+      
+      // Load current profile image
+      document.getElementById('editProfileImage').src = emp.image || 'images/User.png';
+      
+      document.getElementById('editName').value = emp.name;
+      document.getElementById('editRole').value = emp.role;
+      document.getElementById('editExperience').value = emp.experience;
+      document.getElementById('editYears').value = emp.years;
+      document.getElementById('editAge').value = emp.age || '';
+      document.getElementById('editEmail').value = emp.email;
+      document.getElementById('editContact').value = emp.contact;
+      document.getElementById('editAddress').value = emp.address;
+
+      document.getElementById('editModal').style.display = 'block';
+      console.log('Edit modal should be visible now');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').style.display = 'none';
+      currentEditingEmployee = null;
+      croppedImageBlob = null;
+      document.getElementById('editImageInput').value = '';
+    }
+
+    // Delete Employee
+    async function deleteEmployee(name) {
+      const emp = employees[name];
+      if (!emp) return;
+
+      // Cannot delete cashier (not in database)
+      if (emp.role === 'CASHIER') {
+        showAlertModal('Cannot delete cashier from this interface.', 'Not Allowed');
+        return;
+      }
+
+      // Show confirmation modal
+      showConfirmModal(
+        `Are you sure you want to delete ${name}? This action cannot be undone.`,
+        'Confirm Delete',
+        async () => {
+          await performDelete(name, emp);
+        }
+      );
+    }
+
+    async function performDelete(name, emp) {
+
+      try {
+        const { error } = await supabaseClient
+          .from('barbers')
+          .delete()
+          .eq('username', emp.username);
+
+        if (error) {
+          console.error('Error deleting employee:', error);
+          showAlertModal('Failed to delete employee. Please try again.');
+          return;
+        }
+
+        showAlertModal('Employee deleted successfully!');
+        await loadEmployees();
+
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        showAlertModal('An error occurred. Please try again.');
+      }
+    }
+
+
+
+    // Event Listeners
+    document.addEventListener('DOMContentLoaded', function() {
+      // View details buttons
+      document.querySelectorAll('.view-details-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+          const card = this.closest('.employee-card');
+          const name = card.dataset.employee;
+          viewDetails(name);
+        });
+      });
+
+      // Close modals on outside click
+      window.onclick = function(event) {
+        const detailsModal = document.getElementById('employeeModal');
+        const editModal = document.getElementById('editModal');
+        const addModal = document.getElementById('addModal');
+        
+        if (event.target === detailsModal) {
+          closeDetailsModal();
+        }
+        if (event.target === editModal) {
+          closeEditModal();
+        }
+        if (event.target === addModal) {
+          closeAddModal();
+        }
+      };
+    });
+
+    // Edit form submission
+    document.getElementById('editForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const formData = new FormData(this);
+      const originalName = currentEditingEmployee; // Use the stored original name
+      const emp = employees[originalName];
+
+      if (!emp) {
+        showAlertModal('Employee not found.');
+        return;
+      }
+
+      // For cashier, only update local object (not in database)
+      if (emp.role === 'CASHIER') {
+        employees[originalName].experience = formData.get('experience');
+        employees[originalName].years = formData.get('years');
+        employees[originalName].age = formData.get('age');
+        employees[originalName].email = formData.get('email');
+        employees[originalName].contact = formData.get('contact');
+        employees[originalName].address = formData.get('address');
+        
+        closeEditModal();
+        showAlertModal('Cashier details updated (local only).');
+        return;
+      }
+
+      // For barbers, update database
+      try {
+        // Check if there's a new image to upload
+        let profileImageUrl = emp.profile_image_url || null;
+        
+        console.log('Starting update for barber:', emp.name);
+        console.log('Current profile_image_url:', profileImageUrl);
+        console.log('croppedImageBlob exists:', !!croppedImageBlob);
+        
+        if (croppedImageBlob) {
+          console.log('Uploading new image...');
+          // Upload cropped image to Supabase Storage
+          const fileName = `${emp.username}_${Date.now()}.jpg`;
+          const filePath = `${fileName}`;
+          
+          console.log('Uploading to path:', filePath);
+          
+          const { data: uploadData, error: uploadError } = await supabaseClient.storage
+            .from('barber-profiles')
+            .upload(filePath, croppedImageBlob, {
+              cacheControl: '3600',
+              upsert: true,
+              contentType: 'image/jpeg'
+            });
+          
+          if (uploadError) {
+            console.error('Error uploading image:', uploadError);
+            showAlertModal('Failed to upload image: ' + uploadError.message);
+          } else {
+            console.log('Upload successful!', uploadData);
+            // Get public URL
+            const { data: urlData } = supabaseClient.storage
+              .from('barber-profiles')
+              .getPublicUrl(filePath);
+            profileImageUrl = urlData.publicUrl;
+            console.log('New public URL:', profileImageUrl);
+          }
+          
+          // Clear the cropped blob after upload
+          croppedImageBlob = null;
+        }
+        
+        const updateData = {
+          name: formData.get('name'),
+          experience_level: formData.get('experience'),
+          years_of_experience: parseInt(formData.get('years')),
+          age: parseInt(formData.get('age')),
+          email: formData.get('email'),
+          phone: formData.get('contact'),
+          address: formData.get('address'),
+          profile_image_url: profileImageUrl,
+          updated_at: new Date().toISOString()
+        };
+
+        console.log('Updating database with:', updateData);
+
+        const { error } = await supabaseClient
+          .from('barbers')
+          .update(updateData)
+          .eq('username', emp.username);
+
+        if (error) {
+          console.error('Error updating employee:', error);
+          showAlertModal('Failed to update employee. Please try again.');
+          return;
+        }
+
+        await loadEmployees();
+        closeEditModal();
+        showAlertModal('Employee updated successfully!');
+
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        showAlertModal('An error occurred. Please try again.');
+      }
+    });
+
+    // Add employee form submission
+    document.getElementById('addForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      
+      const formData = new FormData(this);
+      const role = formData.get('role');
+
+      try {
+        // Generate username for barbers
+        let username = null;
+        if (role === 'BARBER') {
+          // Get all existing barbers to find the highest number
+          const { data: existingBarbers, error: fetchError } = await supabaseClient
+            .from('barbers')
+            .select('username')
+            .ilike('username', 'barber%')
+            .order('username', { ascending: false });
+
+          if (fetchError) {
+            console.error('Error fetching barbers:', fetchError);
+            showAlertModal('Failed to generate username. Please try again.');
+            return;
+          }
+
+          // Find the highest barber number
+          let maxNumber = 0;
+          if (existingBarbers && existingBarbers.length > 0) {
+            existingBarbers.forEach(barber => {
+              const match = barber.username.match(/barber(\d+)/i);
+              if (match) {
+                const num = parseInt(match[1]);
+                if (num > maxNumber) maxNumber = num;
+              }
+            });
+          }
+          
+          username = `barber${maxNumber + 1}`;
+          console.log('Generated username:', username);
+        }
+
+        const { error } = await supabaseClient
+          .from('barbers')
+          .insert({
+            name: formData.get('name'),
+            username: username,
+            experience_level: formData.get('experience'),
+            years_of_experience: parseInt(formData.get('years')),
+            age: parseInt(formData.get('age')),
+            email: formData.get('email'),
+            phone: formData.get('contact'),
+            address: formData.get('address'),
+            schedule: 'Monday, Tuesday, Wednesday, Thursday, Friday, Saturday, Sunday',
+            status: 'active'
+          });
+
+        if (error) {
+          console.error('Error adding employee:', error);
+          showAlertModal('Failed to add employee. Please try again.');
+          return;
+        }
+
+        // Reload employees
+        await loadEmployees();
+        closeAddModal();
+        showAlertModal('Employee added successfully!');
+
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        showAlertModal('An error occurred. Please try again.');
+      }
+    });
+
+    // Load employees on page load
+    loadEmployees();
+  
+function showAlertModal(message, title) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+}
+
+function showConfirmModal(message, title, onConfirm) {
+  if (!title) title = 'Confirm';
+  document.getElementById('confirmModalTitle').textContent = title;
+  document.getElementById('confirmModalMessage').textContent = message;
+  document.getElementById('confirmModal').style.display = 'block';
+  
+  // Set up confirm button handler
+  document.getElementById('confirmModalConfirmBtn').onclick = () => {
+    closeConfirmModal();
+    if (onConfirm) onConfirm();
+  };
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+}
+
+function closeConfirmModal() {
+  document.getElementById('confirmModal').style.display = 'none';
+}
+
+// Image Upload and Cropping Functionality
+let currentCropper = null;
+let currentImageFile = null;
+let croppedImageBlob = null;
+
+document.getElementById('triggerImageUpload').addEventListener('click', function(e) {
+  e.preventDefault();
+  document.getElementById('editImageInput').click();
+});
+
+document.getElementById('editImageInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (file && file.type.startsWith('image/')) {
+    currentImageFile = file;
+    const reader = new FileReader();
+    reader.onload = function(event) {
+      document.getElementById('cropImage').src = event.target.result;
+      document.getElementById('cropModal').style.display = 'block';
+      
+      // Initialize cropper
+      if (currentCropper) {
+        currentCropper.destroy();
+      }
+      
+      const image = document.getElementById('cropImage');
+      currentCropper = new Cropper(image, {
+        aspectRatio: 1,
+        viewMode: 1,
+        dragMode: 'move',
+        autoCropArea: 1,
+        restore: false,
+        guides: true,
+        center: true,
+        highlight: false,
+        cropBoxMovable: true,
+        cropBoxResizable: true,
+        toggleDragModeOnDblclick: false,
+      });
+    };
+    reader.readAsDataURL(file);
+  }
+});
+
+function closeCropModal() {
+  document.getElementById('cropModal').style.display = 'none';
+  if (currentCropper) {
+    currentCropper.destroy();
+    currentCropper = null;
+  }
+  document.getElementById('editImageInput').value = '';
+  croppedImageBlob = null;
+}
+
+function applyCrop() {
+  if (!currentCropper) return;
+  
+  console.log('Applying crop...');
+  
+  const canvas = currentCropper.getCroppedCanvas({
+    width: 300,
+    height: 300,
+    imageSmoothingEnabled: true,
+    imageSmoothingQuality: 'high',
+  });
+  
+  canvas.toBlob(function(blob) {
+    console.log('Blob created, size:', blob.size);
+    const url = URL.createObjectURL(blob);
+    document.getElementById('editProfileImage').src = url;
+    
+    // Store the cropped blob globally for upload
+    croppedImageBlob = blob;
+    console.log('croppedImageBlob stored:', !!croppedImageBlob);
+    
+    // Close modal without clearing the blob
+    document.getElementById('cropModal').style.display = 'none';
+    if (currentCropper) {
+      currentCropper.destroy();
+      currentCropper = null;
+    }
+  }, 'image/jpeg', 0.9);
+}
+
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+  var confirmModal = document.getElementById('confirmModal');
+  if (event.target === confirmModal) {
+    closeConfirmModal();
+  }
+});</script>
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div id="confirmModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="confirmModalTitle">Confirm</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="confirmModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" id="confirmModalConfirmBtn">Yes, Delete</button>
+      <button class="alert-modal-btn" onclick="closeConfirmModal()" style="background: #000000; color: #fff; margin-left: 10px;">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- Crop Image Modal -->
+<div id="cropModal" class="crop-modal" style="display: none;">
+  <div class="crop-modal-content">
+    <h3 style="margin-bottom: 15px;">Crop Profile Image</h3>
+    <div class="crop-container">
+      <img id="cropImage" src="" alt="Crop">
+    </div>
+    <div class="crop-actions">
+      <button class="crop-btn secondary" onclick="closeCropModal()">Cancel</button>
+      <button class="crop-btn primary" onclick="applyCrop()">Apply</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+
+

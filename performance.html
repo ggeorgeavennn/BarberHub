@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Barber Performance</title>
+  <link rel="stylesheet" href="css/performance.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+  <!-- PDF Generation Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Barber Performance</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Back Button Container -->
+  <div style="max-width: 1200px; margin: 0 auto; padding: 20px 20px 0; text-align: right;">
+    <button id="perfBackTop" style="background: #000; border: 1px solid #000; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #fff; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" onmouseover="this.style.background='#333';" onmouseout="this.style.background='#000';">
+      Back
+    </button>
+  </div>
+
+  <div class="commission-flex">
+    <div class="left-panel">
+      <!-- Dropdown Filter -->
+      <div class="big-box">
+        <label for="barberFilter"><strong>Filter by Barber:</strong></label>
+        <select id="barberFilter" class="filter-dropdown">
+          <option value="">Loading barbers...</option>
+        </select>
+        <br><br>
+        <select id="timeRangeFilter" class="filter-dropdown">
+          <option value="weekly">This Week</option>
+          <option value="monthly">This Month</option>
+          <option value="daily">Today</option>
+          <option value="all">All Time</option>
+        </select>
+        <h3>Haircuts Given:</h3>
+        <div class="haircuts-box" id="haircutsGiven">26</div>
+        <div class="totals">
+          <p><strong>Total Earnings:</strong> ₱<span id="totalEarnings">1750</span></p>
+          <p><strong>Days Present:</strong> <span id="daysPresent">5</span></p>
+        </div>
+      </div>
+      <!-- Container 2 -->
+      <div class="small-box">
+        <img src="images/commission-icon.png" alt="Commission" class="small-icon">
+        <div class="small-text">
+          <p><strong>Commission:</strong></p>
+          <p id="commissionPercent">50%</p>
+        </div>
+      </div>
+      <!-- Container 3 -->
+      <div class="small-box">
+        <img src="images/totalcommission-icon.png" alt="Total Commission" class="small-icon">
+        <div class="small-text">
+          <p><strong>Total Commission:</strong></p>
+          <p>₱<span id="totalCommission"></span></p>
+        </div>
+      </div>
+      <!-- Feedback Container -->
+      <div class="small-box clickable" id="viewFeedbackBtn" style="cursor:pointer; background:#eaf2ff;">
+        <img src="images/feedback.png" alt="Feedback" class="small-icon">
+        <div class="small-text">
+          <p><strong>View Feedback & Ratings</strong></p>
+        </div>
+      </div>
+    </div>
+    <!-- RIGHT PANEL -->
+    <div class="metrics-container">
+      <div class="metrics-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <h3>Performance summary</h3>
+        <div style="display: flex; gap: 10px; align-items: center;">
+          <button id="downloadPdfBtn" style="background: #000000; color: #ffffff; border: none; padding: 10px 20px; border-radius: 6px; cursor: pointer; font-size: 14px; font-weight: 600; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" title="Download PDF" onmouseover="this.style.background='#333333';" onmouseout="this.style.background='#000000';">
+            Generate Report
+          </button>
+          <button id="refreshBtn" style="padding: 4px; background: transparent; border: none; cursor: pointer;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+        </div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total haircuts (7 days)</div>
+          <div class="kpi-value" id="perfTotalHaircuts">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total earnings</div>
+          <div class="kpi-value" id="perfTotalEarnings">₱0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Avg haircuts/day</div>
+          <div class="kpi-value" id="perfAvgPerDay">0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Peak day</div>
+          <div class="kpi-value" id="perfPeakDay"></div>
+        </div>
+      </div>
+      <h4 class="section-subtitle">Per-day breakdown</h4>
+      <ul class="per-day-list" id="perDayList"></ul>
+    </div>
+  </div>
+
+  <!-- PDF Generation Modal -->
+  <div id="pdfModal" class="modal" style="display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5);">
+    <div class="modal-content" style="background-color: #ffffff; margin: 10% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 500px; box-shadow: 0 4px 20px rgba(0,0,0,0.3);">
+      <div class="modal-header" style="padding: 20px 30px; background: #ffffff; color: #1c1c1c; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center;">
+        <h2 style="margin: 0; font-size: 20px;">Generate Performance Report</h2>
+        <span class="close" id="pdfModalClose" style="color: #1c1c1c; font-size: 28px; font-weight: bold; cursor: pointer; line-height: 20px;">&times;</span>
+      </div>
+      <div class="modal-body" style="padding: 30px;">
+        <div style="margin-bottom: 25px;">
+          <label style="display: block; margin-bottom: 12px; font-weight: 600; color: #333; font-size: 15px;">Select Barber(s):</label>
+          <div style="border: 2px solid #e0e0e0; border-radius: 8px; padding: 15px; background: #f8f9fa; max-height: 180px; overflow-y: auto;">
+            <div id="barberCheckboxContainer">
+              <label style="display: flex; align-items: center; padding: 8px 12px; margin-bottom: 8px; background: #fff; border-radius: 6px; cursor: pointer; transition: all 0.2s;" onmouseover="this.style.background='#eef2f7'" onmouseout="this.style.background='#fff'">
+                <input type="checkbox" id="allBarbersCheckbox" value="all" style="width: 18px; height: 18px; margin-right: 12px; cursor: pointer; accent-color: #1c1c1c;">
+                <span style="font-weight: 600; color: #1c1c1c; font-size: 14px;">All Barbers</span>
+              </label>
+              <div id="individualBarbersContainer">
+                <!-- Individual barber checkboxes will be loaded here -->
+              </div>
+            </div>
+          </div>
+          <div id="selectedBarbersDisplay" style="margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px; min-height: 32px;">
+            <!-- Selected barber tags will appear here -->
+          </div>
+        </div>
+        <div style="margin-bottom: 25px;">
+          <label for="pdfTimeRangeSelect" style="display: block; margin-bottom: 10px; font-weight: 600; color: #333; font-size: 15px;">Select Time Period:</label>
+          <select id="pdfTimeRangeSelect" style="width: 100%; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; font-size: 14px; background: #fff; cursor: pointer; transition: border-color 0.2s;" onfocus="this.style.borderColor='#1c1c1c'" onblur="this.style.borderColor='#e0e0e0'">
+            <option value="daily">Today</option>
+            <option value="weekly" selected>This Week</option>
+            <option value="monthly">This Month</option>
+            <option value="all">All Time</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding: 20px 30px; background: #f8f9fa; border-radius: 0 0 12px 12px; display: flex; gap: 15px; justify-content: flex-end;">
+        <button id="pdfCancelBtn" style="background: #6c757d; color: #ffffff; border: none; padding: 12px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; transition: background 0.2s;" onmouseover="this.style.background='#5a6268'" onmouseout="this.style.background='#6c757d'">Cancel</button>
+        <button id="pdfGenerateBtn" style="background: #000000; color: #ffffff; border: none; padding: 12px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; transition: background 0.2s;" onmouseover="this.style.background='#333333'" onmouseout="this.style.background='#000000'">
+          Generate PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading Modal -->
+  <div id="loadingModal" style="display: none; position: fixed; z-index: 2000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7);">
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: #fff; padding: 40px 60px; border-radius: 16px; text-align: center; box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
+      <div style="margin-bottom: 20px;">
+        <div class="spinner" style="width: 60px; height: 60px; border: 6px solid #f3f3f3; border-top: 6px solid #1c1c1c; border-radius: 50%; margin: 0 auto; animation: spin 1s linear infinite;"></div>
+      </div>
+      <h3 style="margin: 0 0 10px 0; color: #333; font-size: 20px; font-weight: 600;">Generating Report</h3>
+      <p id="loadingMessage" style="margin: 0; color: #666; font-size: 14px;">Please wait while we prepare your PDF...</p>
+    </div>
+  </div>
+
+  <style>
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+  </style>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      // Top back button behavior
+      (function(){
+        const btn = document.getElementById('perfBackTop');
+        const ref = document.referrer || '';
+        let target = '';
+        if (ref.includes('admin.html')) target = 'admin.html';
+        if (ref.includes('dashboard.html')) target = 'dashboard.html';
+        btn.addEventListener('click', () => {
+          if (target) { window.location.href = target; }
+          else if (history.length > 1) { history.back(); }
+          else { window.location.href = 'admin.html'; }
+        });
+      })();
+      
+      // Load barbers from database
+      async function loadBarbers() {
+        try {
+          const { data: barbers, error } = await supabaseClient
+            .from('barbers')
+            .select('name')
+            .eq('status', 'active')
+            .order('username');
+          
+          const select = document.getElementById('barberFilter');
+          
+          if (error || !barbers || barbers.length === 0) {
+            console.error('Error loading barbers:', error);
+            select.innerHTML = '<option value="">No barbers available</option>';
+            return;
+          }
+          
+          // Populate dropdown
+          select.innerHTML = '';
+          barbers.forEach(barber => {
+            const option = document.createElement('option');
+            option.value = barber.name;
+            option.textContent = barber.name;
+            select.appendChild(option);
+          });
+          
+          // Load data for first barber
+          if (barbers.length > 0) {
+            updatePerformance(barbers[0].name);
+          }
+        } catch (err) {
+          console.error('Unexpected error loading barbers:', err);
+          document.getElementById('barberFilter').innerHTML = '<option value="">Error loading barbers</option>';
+        }
+      }
+      
+      // Load barbers on page load
+      loadBarbers();
+
+      // Fetch performance data from Supabase
+      async function fetchPerformanceData(barberName, timeRange = 'weekly') {
+        try {
+          const now = new Date();
+          let startDate = new Date();
+          let numDays = 7;
+          
+          switch(timeRange) {
+            case 'daily':
+              startDate.setHours(0, 0, 0, 0);
+              numDays = 1;
+              break;
+            case 'weekly':
+              numDays = 7;
+              break;
+            case 'monthly':
+              numDays = 30;
+              break;
+            case 'all':
+              startDate = new Date('2020-01-01');
+              numDays = Math.ceil((now - startDate) / (1000 * 60 * 60 * 24));
+              break;
+          }
+          
+          // Get dates using LOCAL dates
+          const dates = [];
+          const dateObjs = [];
+          for (let i = numDays - 1; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            // Use local date format YYYY-MM-DD
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            dates.push(`${year}-${month}-${day}`);
+            dateObjs.push(new Date(d));
+          }
+
+          const startDateStr = dates[0];
+          const endDateStr = dates[dates.length - 1];
+
+          console.log('Fetching appointments for barber:', barberName);
+          console.log('Date range:', startDateStr, 'to', endDateStr);
+
+          // Fetch completed appointments where this barber was involved
+          // For group bookings, we need to check appointment_persons table
+          const { data: personAppointments, error: personError } = await supabaseClient
+            .from('appointment_persons')
+            .select('appointment_id, price, barber_name')
+            .eq('barber_name', barberName);
+
+          console.log('Person appointments for', barberName, ':', personAppointments);
+
+          const personAppointmentIds = new Set(personAppointments?.map(p => p.appointment_id) || []);
+          
+          // Fetch ONLY completed appointments (paid) - either main barber or in appointment_persons
+          const { data: appointments, error } = await supabaseClient
+            .from('appointments')
+            .select('*')
+            .gte('appointment_date', startDateStr)
+            .lte('appointment_date', endDateStr)
+            .eq('status', 'completed');
+
+          if (error) {
+            console.error('Error fetching performance data:', error);
+            return { haircuts: Array(numDays).fill(0), earnings: Array(numDays).fill(0), dates: dates, dateObjs: dateObjs };
+          }
+
+          // Filter appointments where this barber was involved
+          const barberAppointments = appointments?.filter(apt => {
+            // Include if barber is main barber OR if appointment is in personAppointments
+            return apt.barber_name === barberName || personAppointmentIds.has(apt.id);
+          }) || [];
+
+          console.log('Filtered appointments for', barberName, ':', barberAppointments.length);
+          console.log('Appointments:', barberAppointments);
+
+          // Group by day of week (all Mondays, all Tuesdays, etc.)
+          const haircutsByDayOfWeek = [0, 0, 0, 0, 0, 0, 0]; // Sun-Sat
+          const earningsByDayOfWeek = [0, 0, 0, 0, 0, 0, 0];
+
+          barberAppointments.forEach(apt => {
+            const aptDate = new Date(apt.appointment_date + 'T00:00:00');
+            const dayOfWeek = aptDate.getDay(); // 0=Sunday, 6=Saturday
+            
+            if (apt.is_group_booking && personAppointmentIds.has(apt.id)) {
+              // For group bookings, only count this barber's portion
+              const barberPerson = personAppointments.find(p => p.appointment_id === apt.id);
+              if (barberPerson) {
+                console.log('Group booking - adding haircut and earnings:', barberPerson.price);
+                haircutsByDayOfWeek[dayOfWeek]++;
+                earningsByDayOfWeek[dayOfWeek] += parseFloat(barberPerson.price || 0);
+              }
+            } else if (apt.barber_name === barberName) {
+              // Single booking
+              console.log('Single booking - adding haircut and earnings:', apt.price);
+              haircutsByDayOfWeek[dayOfWeek]++;
+              earningsByDayOfWeek[dayOfWeek] += parseFloat(apt.price || 350);
+            }
+          });
+
+          console.log('Haircuts by day:', haircutsByDayOfWeek);
+          console.log('Earnings by day:', earningsByDayOfWeek);
+
+          return { haircuts: haircutsByDayOfWeek, earnings: earningsByDayOfWeek, dates, dateObjs };
+
+        } catch (err) {
+          console.error('Unexpected error:', err);
+          return { haircuts: [0,0,0,0,0,0,0], earnings: [0,0,0,0,0,0,0], dates: [], dateObjs: [] };
+        }
+      }
+
+      function formatPeso(n){ return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+      async function updatePerformance(barberName){
+        if (!barberName) return;
+        const timeRange = document.getElementById('timeRangeFilter')?.value || 'weekly';
+        const d = await fetchPerformanceData(barberName, timeRange);
+        const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        const totalHaircuts = d.haircuts.reduce((a,b)=>a+b,0);
+        const totalEarnings = d.earnings.reduce((a,b)=>a+b,0);
+        const avgPerDay = (totalHaircuts / d.haircuts.length).toFixed(1);
+        
+        // Find peak day(s) - could be multiple with same count
+        const maxCuts = Math.max(...d.haircuts);
+        const peakDays = [];
+        for (let i=0; i<7; i++){
+          if (d.haircuts[i] === maxCuts && maxCuts > 0) {
+            peakDays.push(dayNames[i]);
+          }
+        }
+        const peakDayText = maxCuts > 0 ? peakDays.join(' & ') + ' (' + maxCuts + ')' : 'N/A';
+
+        // Update right KPIs
+        document.getElementById('perfTotalHaircuts').textContent = totalHaircuts.toString();
+        document.getElementById('perfTotalEarnings').textContent = formatPeso(totalEarnings);
+        document.getElementById('perfAvgPerDay').textContent = avgPerDay;
+        document.getElementById('perfPeakDay').textContent = peakDayText;
+
+        // Update per-day list - show aggregated by day of week
+        const list = document.getElementById('perDayList');
+        if (list){
+          list.innerHTML = '';
+          for (let i=0; i<7; i++){
+            const dayName = dayNames[i];
+            
+            const li = document.createElement('li');
+            li.className = 'per-day-item';
+            li.innerHTML = '<span class="day">' + dayName + '</span>' +
+                           '<span class="stat">' + d.haircuts[i] + ' cuts ' + formatPeso(d.earnings[i]) + '</span>';
+            list.appendChild(li);
+          }
+        }
+
+        // Update left panel values too
+        const hc = document.getElementById('haircutsGiven');
+        const te = document.getElementById('totalEarnings');
+        const dp = document.getElementById('daysPresent');
+        if (hc) hc.textContent = totalHaircuts.toString();
+        if (te) te.textContent = totalEarnings.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // Days present = how many different days of the week have appointments
+        if (dp) dp.textContent = d.haircuts.filter(x=>x>0).length.toString();
+        const cp = parseInt(document.getElementById('commissionPercent').textContent) || 50;
+        const tc = document.getElementById('totalCommission');
+        if (tc) tc.textContent = (totalEarnings * cp / 100).toFixed(2);
+      }
+
+      (function(){
+        const sel = document.getElementById('barberFilter');
+        const timeFilter = document.getElementById('timeRangeFilter');
+        const update = ()=> updatePerformance(sel.value);
+        sel.addEventListener('change', update);
+        timeFilter.addEventListener('change', update);
+        // Don't call update() here - loadBarbers() will render the first barber
+      })();
+
+      // Refresh button functionality
+      document.getElementById('refreshBtn').onclick = async function() {
+        const btn = this;
+        const icon = document.getElementById('refreshIcon');
+        
+        // Disable button and animate
+        btn.disabled = true;
+        btn.style.opacity = '0.6';
+        icon.style.display = 'inline-block';
+        icon.style.animation = 'spin 1s linear infinite';
+        
+        // Add spin animation
+        const style = document.createElement('style');
+        style.textContent = '@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }';
+        document.head.appendChild(style);
+        
+        // Refresh data
+        const sel = document.getElementById('barberFilter');
+        await updatePerformance(sel.value);
+        
+        // Re-enable button
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          icon.style.animation = '';
+        }, 1000);
+      };
+
+      // Redirect to feedbacks.html with selected barber
+      document.getElementById('viewFeedbackBtn').onclick = function() {
+        const barberName = document.getElementById('barberFilter').value;
+        window.location.href = 'feedbacks.html?barber=' + encodeURIComponent(barberName);
+      };
+
+      // Helper function to generate report data for a single barber
+      async function generateSingleBarberReport(barberName, timeRange) {
+        const d = await fetchPerformanceData(barberName, timeRange);
+        const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        const totalHaircuts = d.haircuts.reduce((a,b)=>a+b,0);
+        const totalEarnings = d.earnings.reduce((a,b)=>a+b,0);
+        const avgPerDay = (totalHaircuts / d.haircuts.length).toFixed(1);
+        
+        const maxCuts = Math.max(...d.haircuts);
+        const peakDays = [];
+        for (let i=0; i<7; i++){
+          if (d.haircuts[i] === maxCuts && maxCuts > 0) {
+            peakDays.push(dayNames[i]);
+          }
+        }
+        const peakDay = maxCuts > 0 ? peakDays.join(' & ') + ' (' + maxCuts + ')' : 'N/A';
+        const daysPresent = d.haircuts.filter(x=>x>0).length;
+        const commissionPercent = '50%';
+        const totalCommission = (totalEarnings * 0.5).toFixed(2);
+        
+        const perDayData = [];
+        for (let i=0; i<7; i++){
+          perDayData.push({
+            day: dayNames[i],
+            stat: `${d.haircuts[i]} cuts ₱${d.earnings[i].toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+          });
+        }
+        
+        return { 
+          totalHaircuts: totalHaircuts.toString(), 
+          totalEarnings: formatPeso(totalEarnings), 
+          avgPerDay, 
+          peakDay, 
+          daysPresent: daysPresent.toString(), 
+          commissionPercent, 
+          totalCommission, 
+          perDayData 
+        };
+      }
+      
+      // Helper function to generate aggregated report for all barbers
+      async function generateAllBarbersReport(timeRange) {
+        try {
+          const { data: barbers, error } = await supabaseClient
+            .from('barbers')
+            .select('name')
+            .eq('status', 'active');
+          
+          if (error || !barbers || barbers.length === 0) {
+            throw new Error('No barbers found');
+          }
+          
+          const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+          const aggregatedHaircuts = [0,0,0,0,0,0,0];
+          const aggregatedEarnings = [0,0,0,0,0,0,0];
+          
+          // Fetch and aggregate data for all barbers
+          for (const barber of barbers) {
+            const d = await fetchPerformanceData(barber.name, timeRange);
+            for (let i=0; i<7; i++) {
+              aggregatedHaircuts[i] += d.haircuts[i];
+              aggregatedEarnings[i] += d.earnings[i];
+            }
+          }
+          
+          const totalHaircuts = aggregatedHaircuts.reduce((a,b)=>a+b,0);
+          const totalEarnings = aggregatedEarnings.reduce((a,b)=>a+b,0);
+          const avgPerDay = (totalHaircuts / aggregatedHaircuts.length).toFixed(1);
+          
+          const maxCuts = Math.max(...aggregatedHaircuts);
+          const peakDays = [];
+          for (let i=0; i<7; i++){
+            if (aggregatedHaircuts[i] === maxCuts && maxCuts > 0) {
+              peakDays.push(dayNames[i]);
+            }
+          }
+          const peakDay = maxCuts > 0 ? peakDays.join(' & ') + ' (' + maxCuts + ')' : 'N/A';
+          const daysPresent = aggregatedHaircuts.filter(x=>x>0).length;
+          const commissionPercent = '50%';
+          const totalCommission = (totalEarnings * 0.5).toFixed(2);
+          
+          const perDayData = [];
+          for (let i=0; i<7; i++){
+            perDayData.push({
+              day: dayNames[i],
+              stat: `${aggregatedHaircuts[i]} cuts ₱${aggregatedEarnings[i].toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            });
+          }
+          
+          return { 
+            totalHaircuts: totalHaircuts.toString(), 
+            totalEarnings: formatPeso(totalEarnings), 
+            avgPerDay, 
+            peakDay, 
+            daysPresent: daysPresent.toString(), 
+            commissionPercent, 
+            totalCommission, 
+            perDayData 
+          };
+        } catch (err) {
+          console.error('Error generating all barbers report:', err);
+          return { 
+            totalHaircuts: '0', 
+            totalEarnings: formatPeso(0), 
+            avgPerDay: '0', 
+            peakDay: 'N/A', 
+            daysPresent: '0', 
+            commissionPercent: '50%', 
+            totalCommission: '0', 
+            perDayData: [] 
+          };
+        }
+      }
+
+      // Helper function to generate aggregated report for multiple specific barbers
+      async function generateMultipleBarbersReport(barberNames, timeRange) {
+        try {
+          const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+          const aggregatedHaircuts = [0,0,0,0,0,0,0];
+          const aggregatedEarnings = [0,0,0,0,0,0,0];
+          
+          // Fetch and aggregate data for selected barbers
+          for (const barberName of barberNames) {
+            const d = await fetchPerformanceData(barberName, timeRange);
+            for (let i=0; i<7; i++) {
+              aggregatedHaircuts[i] += d.haircuts[i];
+              aggregatedEarnings[i] += d.earnings[i];
+            }
+          }
+          
+          const totalHaircuts = aggregatedHaircuts.reduce((a,b)=>a+b,0);
+          const totalEarnings = aggregatedEarnings.reduce((a,b)=>a+b,0);
+          const avgPerDay = (totalHaircuts / aggregatedHaircuts.length).toFixed(1);
+          
+          const maxCuts = Math.max(...aggregatedHaircuts);
+          const peakDays = [];
+          for (let i=0; i<7; i++){
+            if (aggregatedHaircuts[i] === maxCuts && maxCuts > 0) {
+              peakDays.push(dayNames[i]);
+            }
+          }
+          const peakDay = maxCuts > 0 ? peakDays.join(' & ') + ' (' + maxCuts + ')' : 'N/A';
+          const daysPresent = aggregatedHaircuts.filter(x=>x>0).length;
+          const commissionPercent = '50%';
+          const totalCommission = (totalEarnings * 0.5).toFixed(2);
+          
+          const perDayData = [];
+          for (let i=0; i<7; i++){
+            perDayData.push({
+              day: dayNames[i],
+              stat: `${aggregatedHaircuts[i]} cuts ₱${aggregatedEarnings[i].toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+            });
+          }
+          
+          return { 
+            totalHaircuts: totalHaircuts.toString(), 
+            totalEarnings: formatPeso(totalEarnings), 
+            avgPerDay, 
+            peakDay, 
+            daysPresent: daysPresent.toString(), 
+            commissionPercent, 
+            totalCommission, 
+            perDayData 
+          };
+        } catch (err) {
+          console.error('Error generating multiple barbers report:', err);
+          return { 
+            totalHaircuts: '0', 
+            totalEarnings: formatPeso(0), 
+            avgPerDay: '0', 
+            peakDay: 'N/A', 
+            daysPresent: '0', 
+            commissionPercent: '50%', 
+            totalCommission: '0', 
+            perDayData: [] 
+          };
+        }
+      }
+
+      // PDF Generation Modal functionality
+      document.getElementById('downloadPdfBtn').onclick = async function() {
+        // Open modal instead of generating immediately
+        const modal = document.getElementById('pdfModal');
+        const individualBarbersContainer = document.getElementById('individualBarbersContainer');
+        
+        // Populate barber checkboxes in modal
+        try {
+          const { data: barbers, error } = await supabaseClient
+            .from('barbers')
+            .select('name, username')
+            .eq('status', 'active')
+            .order('username');
+          
+          if (!error && barbers && barbers.length > 0) {
+            individualBarbersContainer.innerHTML = '';
+            barbers.forEach(barber => {
+              const checkboxLabel = document.createElement('label');
+              checkboxLabel.style.cssText = 'display: flex; align-items: center; padding: 8px 12px; margin-bottom: 8px; background: #fff; border-radius: 6px; cursor: pointer; transition: all 0.2s;';
+              checkboxLabel.onmouseover = function() { this.style.background = '#eef2f7'; };
+              checkboxLabel.onmouseout = function() { this.style.background = '#fff'; };
+              
+              const checkbox = document.createElement('input');
+              checkbox.type = 'checkbox';
+              checkbox.className = 'barber-checkbox';
+              checkbox.value = barber.name;
+              checkbox.style.cssText = 'width: 18px; height: 18px; margin-right: 12px; cursor: pointer; accent-color: #1c1c1c;';
+              
+              const span = document.createElement('span');
+              span.textContent = barber.name;
+              span.style.cssText = 'font-size: 14px; color: #333;';
+              
+              checkboxLabel.appendChild(checkbox);
+              checkboxLabel.appendChild(span);
+              individualBarbersContainer.appendChild(checkboxLabel);
+              
+              // Add change listener for individual checkboxes
+              checkbox.addEventListener('change', updateSelectedBarbersDisplay);
+            });
+            
+            // Pre-select current barber if available
+            const currentBarber = document.getElementById('barberFilter').value;
+            if (currentBarber) {
+              const checkboxes = document.querySelectorAll('.barber-checkbox');
+              checkboxes.forEach(cb => {
+                if (cb.value === currentBarber) {
+                  cb.checked = true;
+                }
+              });
+              updateSelectedBarbersDisplay();
+            }
+          }
+        } catch (err) {
+          console.error('Error loading barbers for modal:', err);
+        }
+        
+        // Pre-select current time range
+        const currentTimeRange = document.getElementById('timeRangeFilter').value;
+        document.getElementById('pdfTimeRangeSelect').value = currentTimeRange;
+        
+        modal.style.display = 'block';
+      };
+      
+      // Handle "All Barbers" checkbox
+      document.getElementById('allBarbersCheckbox').addEventListener('change', function() {
+        const individualCheckboxes = document.querySelectorAll('.barber-checkbox');
+        if (this.checked) {
+          // Uncheck all individual barbers
+          individualCheckboxes.forEach(cb => cb.checked = false);
+        }
+        updateSelectedBarbersDisplay();
+      });
+      
+      // Update selected barbers display with tags
+      function updateSelectedBarbersDisplay() {
+        const allBarbersCheckbox = document.getElementById('allBarbersCheckbox');
+        const individualCheckboxes = document.querySelectorAll('.barber-checkbox');
+        const displayContainer = document.getElementById('selectedBarbersDisplay');
+        
+        // If any individual checkbox is checked, uncheck "All Barbers"
+        const anyIndividualChecked = Array.from(individualCheckboxes).some(cb => cb.checked);
+        if (anyIndividualChecked) {
+          allBarbersCheckbox.checked = false;
+        }
+        
+        displayContainer.innerHTML = '';
+        
+        if (allBarbersCheckbox.checked) {
+          const tag = createBarberTag('All Barbers', '#1c1c1c');
+          displayContainer.appendChild(tag);
+        } else {
+          individualCheckboxes.forEach(cb => {
+            if (cb.checked) {
+              const tag = createBarberTag(cb.value, '#1c1c1c');
+              displayContainer.appendChild(tag);
+            }
+          });
+        }
+        
+        // Show placeholder if nothing selected
+        if (displayContainer.children.length === 0) {
+          const placeholder = document.createElement('span');
+          placeholder.textContent = 'No barbers selected';
+          placeholder.style.cssText = 'color: #999; font-size: 13px; font-style: italic;';
+          displayContainer.appendChild(placeholder);
+        }
+      }
+      
+      // Create barber tag element
+      function createBarberTag(name, color) {
+        const tag = document.createElement('span');
+        tag.style.cssText = `
+          display: inline-flex;
+          align-items: center;
+          padding: 6px 12px;
+          background: ${color};
+          color: #ffffff;
+          border-radius: 20px;
+          font-size: 13px;
+          font-weight: 500;
+        `;
+        tag.textContent = name;
+        return tag;
+      }
+      
+      // Close modal handlers
+      document.getElementById('pdfModalClose').onclick = function() {
+        document.getElementById('pdfModal').style.display = 'none';
+      };
+      
+      document.getElementById('pdfCancelBtn').onclick = function() {
+        document.getElementById('pdfModal').style.display = 'none';
+      };
+      
+      // Close modal when clicking outside
+      window.addEventListener('click', function(event) {
+        const modal = document.getElementById('pdfModal');
+        if (event.target === modal) {
+          modal.style.display = 'none';
+        }
+      });
+      
+      // Generate PDF button in modal
+      document.getElementById('pdfGenerateBtn').onclick = async function() {
+        const btn = this;
+        const originalText = btn.innerHTML;
+        
+        try {
+          // Get selections from modal
+          const allBarbersCheckbox = document.getElementById('allBarbersCheckbox');
+          const individualCheckboxes = document.querySelectorAll('.barber-checkbox');
+          const selectedTimeRange = document.getElementById('pdfTimeRangeSelect').value;
+          
+          // Get selected barbers
+          let selectedBarbers = [];
+          if (allBarbersCheckbox.checked) {
+            selectedBarbers = ['all'];
+          } else {
+            individualCheckboxes.forEach(cb => {
+              if (cb.checked) {
+                selectedBarbers.push(cb.value);
+              }
+            });
+          }
+          
+          if (selectedBarbers.length === 0) {
+            alert('Please select at least one barber');
+            return;
+          }
+          
+          // Close selection modal
+          document.getElementById('pdfModal').style.display = 'none';
+          
+          // Show loading modal
+          const loadingModal = document.getElementById('loadingModal');
+          const loadingMessage = document.getElementById('loadingMessage');
+          loadingModal.style.display = 'block';
+          loadingMessage.textContent = 'Fetching performance data...';
+          
+          // Small delay to ensure loading modal is visible
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // Get data for PDF
+          const timeRange = selectedTimeRange;
+          const timeRangeText = {
+            'daily': 'Today',
+            'weekly': 'This Week',
+            'monthly': 'This Month',
+            'all': 'All Time'
+          }[timeRange] || 'This Week';
+          
+          // Fetch fresh data for selected barber(s)
+          let reportData;
+          let barberDisplayName;
+          let allBarbersList = []; // Store list of all barbers for individual pages
+          
+          if (selectedBarbers[0] === 'all') {
+            // All barbers selected
+            reportData = await generateAllBarbersReport(timeRange);
+            barberDisplayName = 'All Barbers';
+            
+            // Get list of all active barbers for individual pages
+            const { data: barbers, error } = await supabaseClient
+              .from('barbers')
+              .select('name')
+              .eq('status', 'active')
+              .order('username');
+            
+            if (!error && barbers) {
+              allBarbersList = barbers.map(b => b.name);
+            }
+          } else if (selectedBarbers.length === 1) {
+            // Single barber selected
+            reportData = await generateSingleBarberReport(selectedBarbers[0], timeRange);
+            barberDisplayName = selectedBarbers[0];
+          } else {
+            // Multiple specific barbers selected
+            reportData = await generateMultipleBarbersReport(selectedBarbers, timeRange);
+            barberDisplayName = selectedBarbers.join(', ');
+            allBarbersList = selectedBarbers; // Use selected barbers for individual pages
+          }
+          
+          const { totalHaircuts, totalEarnings, avgPerDay, peakDay, daysPresent, commissionPercent, totalCommission, perDayData } = reportData;
+
+          // Update loading message
+          loadingMessage.textContent = 'Creating PDF document...';
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          // Create PDF using jsPDF
+          const { jsPDF } = window.jspdf;
+          const doc = new jsPDF();
+          
+          // Set font
+          doc.setFont('helvetica');
+          
+          const reportDate = new Date().toLocaleDateString('en-US', { 
+            year: 'numeric', 
+            month: 'long', 
+            day: 'numeric' 
+          });
+          
+          // ========== PAGE 1: SUMMARY (if multiple barbers or all barbers selected) ==========
+          if ((selectedBarbers.length > 1 && selectedBarbers[0] !== 'all') || selectedBarbers[0] === 'all') {
+            // Summary page header
+            doc.setFillColor(139, 115, 85);
+            doc.rect(0, 0, 210, 30, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20);
+            doc.text('BarberHub', 15, 15);
+            doc.setFontSize(14);
+            doc.text('Performance Report - Summary', 15, 23);
+            
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(11);
+            doc.text(`Generated on: ${reportDate}`, 15, 40);
+            doc.setFontSize(13);
+            doc.setFont('helvetica', 'bold');
+            if (selectedBarbers[0] === 'all') {
+              doc.text(`Combined Report: All Barbers`, 15, 48);
+              doc.setFontSize(10);
+              doc.setFont('helvetica', 'normal');
+              doc.text(`(${allBarbersList.join(', ')})`, 15, 55);
+            } else {
+              doc.text(`Combined Report: ${selectedBarbers.length} Barbers`, 15, 48);
+              doc.setFontSize(10);
+              doc.setFont('helvetica', 'normal');
+              doc.text(`(${barberDisplayName})`, 15, 55);
+            }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(11);
+            doc.text(`Period: ${timeRangeText}`, 15, 62);
+            
+            // Summary KPIs
+            doc.setFontSize(14);
+            doc.setTextColor(139, 115, 85);
+            doc.text('Combined Key Performance Indicators', 15, 75);
+            
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.setTextColor(0, 0, 0);
+            
+            let yPos = 85;
+            
+            doc.setFillColor(234, 242, 255);
+            doc.roundedRect(15, yPos, 85, 20, 2, 2, 'F');
+            doc.setFont('helvetica', 'bold');
+            doc.text('Total Haircuts (7 days)', 20, yPos + 7);
+            doc.setFontSize(16);
+            doc.text(totalHaircuts, 20, yPos + 15);
+            
+            doc.setFillColor(255, 247, 234);
+            doc.roundedRect(110, yPos, 85, 20, 2, 2, 'F');
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Total Earnings', 115, yPos + 7);
+            doc.setFontSize(16);
+            doc.text(totalEarnings.replace('₱', 'PHP '), 115, yPos + 15);
+            
+            yPos += 25;
+            
+            doc.setFillColor(240, 255, 240);
+            doc.roundedRect(15, yPos, 85, 20, 2, 2, 'F');
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Avg Haircuts/Day', 20, yPos + 7);
+            doc.setFontSize(16);
+            doc.text(avgPerDay, 20, yPos + 15);
+            
+            doc.setFillColor(255, 240, 245);
+            doc.roundedRect(110, yPos, 85, 20, 2, 2, 'F');
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Peak Day', 115, yPos + 7);
+            doc.setFontSize(12);
+            doc.text(peakDay, 115, yPos + 15);
+            
+            yPos += 30;
+            
+            // Commission Section
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(139, 115, 85);
+            doc.text('Commission Details', 15, yPos);
+            
+            yPos += 10;
+            doc.setFontSize(11);
+            doc.setTextColor(0, 0, 0);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Days Present: ${daysPresent}`, 15, yPos);
+            yPos += 7;
+            doc.text(`Commission Rate: ${commissionPercent}`, 15, yPos);
+            yPos += 7;
+            doc.text(`Total Commission: PHP ${totalCommission}`, 15, yPos);
+            
+            yPos += 15;
+            
+            // Per-Day Breakdown
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(139, 115, 85);
+            doc.text('Per-Day Breakdown (Combined)', 15, yPos);
+            
+            yPos += 10;
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(0, 0, 0);
+            
+            perDayData.forEach((item, index) => {
+              if (yPos > 270) {
+                doc.addPage();
+                yPos = 20;
+              }
+              doc.setFillColor(index % 2 === 0 ? 248 : 255, index % 2 === 0 ? 249 : 255, index % 2 === 0 ? 250 : 255);
+              doc.rect(15, yPos - 5, 180, 8, 'F');
+              doc.setFont('helvetica', 'bold');
+              doc.text(item.day, 20, yPos);
+              doc.setFont('helvetica', 'normal');
+              doc.text(item.stat.replace('₱', 'PHP '), 80, yPos);
+              yPos += 10;
+            });
+            
+            // ========== INDIVIDUAL BARBER PAGES ==========
+            for (const barberName of allBarbersList) {
+              // Update loading message for each barber
+              loadingMessage.textContent = `Generating report for ${barberName}...`;
+              await new Promise(resolve => setTimeout(resolve, 50));
+              
+              doc.addPage();
+              
+              // Get individual barber data
+              const individualData = await generateSingleBarberReport(barberName, timeRange);
+              
+              // Header
+              doc.setFillColor(139, 115, 85);
+              doc.rect(0, 0, 210, 30, 'F');
+              doc.setTextColor(255, 255, 255);
+              doc.setFontSize(20);
+              doc.text('BarberHub', 15, 15);
+              doc.setFontSize(14);
+              doc.text(`Performance Report - ${barberName}`, 15, 23);
+              
+              doc.setTextColor(0, 0, 0);
+              doc.setFontSize(11);
+              doc.text(`Generated on: ${reportDate}`, 15, 40);
+              doc.setFontSize(13);
+              doc.setFont('helvetica', 'bold');
+              doc.text(`Barber: ${barberName}`, 15, 48);
+              doc.text(`Period: ${timeRangeText}`, 15, 55);
+              
+              // Individual KPIs
+              doc.setFontSize(14);
+              doc.setTextColor(139, 115, 85);
+              doc.text('Key Performance Indicators', 15, 68);
+              
+              doc.setFont('helvetica', 'normal');
+              doc.setFontSize(11);
+              doc.setTextColor(0, 0, 0);
+              
+              yPos = 78;
+              
+              doc.setFillColor(234, 242, 255);
+              doc.roundedRect(15, yPos, 85, 20, 2, 2, 'F');
+              doc.setFont('helvetica', 'bold');
+              doc.text('Total Haircuts (7 days)', 20, yPos + 7);
+              doc.setFontSize(16);
+              doc.text(individualData.totalHaircuts, 20, yPos + 15);
+              
+              doc.setFillColor(255, 247, 234);
+              doc.roundedRect(110, yPos, 85, 20, 2, 2, 'F');
+              doc.setFontSize(11);
+              doc.setFont('helvetica', 'bold');
+              doc.text('Total Earnings', 115, yPos + 7);
+              doc.setFontSize(16);
+              doc.text(individualData.totalEarnings.replace('₱', 'PHP '), 115, yPos + 15);
+              
+              yPos += 25;
+              
+              doc.setFillColor(240, 255, 240);
+              doc.roundedRect(15, yPos, 85, 20, 2, 2, 'F');
+              doc.setFontSize(11);
+              doc.setFont('helvetica', 'bold');
+              doc.text('Avg Haircuts/Day', 20, yPos + 7);
+              doc.setFontSize(16);
+              doc.text(individualData.avgPerDay, 20, yPos + 15);
+              
+              doc.setFillColor(255, 240, 245);
+              doc.roundedRect(110, yPos, 85, 20, 2, 2, 'F');
+              doc.setFontSize(11);
+              doc.setFont('helvetica', 'bold');
+              doc.text('Peak Day', 115, yPos + 7);
+              doc.setFontSize(12);
+              doc.text(individualData.peakDay, 115, yPos + 15);
+              
+              yPos += 30;
+              
+              doc.setFontSize(14);
+              doc.setFont('helvetica', 'bold');
+              doc.setTextColor(139, 115, 85);
+              doc.text('Commission Details', 15, yPos);
+              
+              yPos += 10;
+              doc.setFontSize(11);
+              doc.setTextColor(0, 0, 0);
+              doc.setFont('helvetica', 'normal');
+              doc.text(`Days Present: ${individualData.daysPresent}`, 15, yPos);
+              yPos += 7;
+              doc.text(`Commission Rate: ${individualData.commissionPercent}`, 15, yPos);
+              yPos += 7;
+              doc.text(`Total Commission: PHP ${individualData.totalCommission}`, 15, yPos);
+              
+              yPos += 15;
+              
+              doc.setFontSize(14);
+              doc.setFont('helvetica', 'bold');
+              doc.setTextColor(139, 115, 85);
+              doc.text('Per-Day Breakdown', 15, yPos);
+              
+              yPos += 10;
+              doc.setFontSize(10);
+              doc.setFont('helvetica', 'normal');
+              doc.setTextColor(0, 0, 0);
+              
+              individualData.perDayData.forEach((item, index) => {
+                if (yPos > 270) {
+                  doc.addPage();
+                  yPos = 20;
+                }
+                doc.setFillColor(index % 2 === 0 ? 248 : 255, index % 2 === 0 ? 249 : 255, index % 2 === 0 ? 250 : 255);
+                doc.rect(15, yPos - 5, 180, 8, 'F');
+                doc.setFont('helvetica', 'bold');
+                doc.text(item.day, 20, yPos);
+                doc.setFont('helvetica', 'normal');
+                doc.text(item.stat.replace('₱', 'PHP '), 80, yPos);
+                yPos += 10;
+              });
+            }
+            
+          } else {
+            // ========== SINGLE BARBER OR ALL BARBERS - ORIGINAL LAYOUT ==========
+            // Header
+            doc.setFillColor(139, 115, 85);
+            doc.rect(0, 0, 210, 30, 'F');
+            doc.setTextColor(255, 255, 255);
+            doc.setFontSize(20);
+            doc.text('BarberHub', 15, 15);
+            doc.setFontSize(14);
+            doc.text('Performance Report', 15, 23);
+            
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(11);
+            doc.text(`Generated on: ${reportDate}`, 15, 40);
+            doc.setFontSize(13);
+            doc.setFont('helvetica', 'bold');
+            doc.text(`Barber: ${barberDisplayName}`, 15, 48);
+            doc.text(`Period: ${timeRangeText}`, 15, 55);
+            
+            // Section: Key Performance Indicators
+            doc.setFontSize(14);
+            doc.setTextColor(139, 115, 85);
+            doc.text('Key Performance Indicators', 15, 68);
+            
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.setTextColor(0, 0, 0);
+            
+            let yPos = 78;
+            
+            // KPI Grid
+            doc.setFillColor(234, 242, 255);
+            doc.roundedRect(15, yPos, 85, 20, 2, 2, 'F');
+            doc.setFont('helvetica', 'bold');
+            doc.text('Total Haircuts (7 days)', 20, yPos + 7);
+            doc.setFontSize(16);
+            doc.text(totalHaircuts, 20, yPos + 15);
+            
+            doc.setFillColor(255, 247, 234);
+            doc.roundedRect(110, yPos, 85, 20, 2, 2, 'F');
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Total Earnings', 115, yPos + 7);
+            doc.setFontSize(16);
+            doc.text(totalEarnings.replace('₱', 'PHP '), 115, yPos + 15);
+            
+            yPos += 25;
+            
+            doc.setFillColor(240, 255, 240);
+            doc.roundedRect(15, yPos, 85, 20, 2, 2, 'F');
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Avg Haircuts/Day', 20, yPos + 7);
+            doc.setFontSize(16);
+            doc.text(avgPerDay, 20, yPos + 15);
+            
+            doc.setFillColor(255, 240, 245);
+            doc.roundedRect(110, yPos, 85, 20, 2, 2, 'F');
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'bold');
+            doc.text('Peak Day', 115, yPos + 7);
+            doc.setFontSize(12);
+            doc.text(peakDay, 115, yPos + 15);
+            
+            yPos += 30;
+            
+            // Commission Section
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(139, 115, 85);
+            doc.text('Commission Details', 15, yPos);
+            
+            yPos += 10;
+            doc.setFontSize(11);
+            doc.setTextColor(0, 0, 0);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Days Present: ${daysPresent}`, 15, yPos);
+            yPos += 7;
+            doc.text(`Commission Rate: ${commissionPercent}`, 15, yPos);
+            yPos += 7;
+            doc.text(`Total Commission: PHP ${totalCommission}`, 15, yPos);
+            
+            yPos += 15;
+            
+            // Per-Day Breakdown
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(139, 115, 85);
+            doc.text('Per-Day Breakdown', 15, yPos);
+            
+            yPos += 10;
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(0, 0, 0);
+            
+            perDayData.forEach((item, index) => {
+              if (yPos > 270) {
+                doc.addPage();
+                yPos = 20;
+              }
+              doc.setFillColor(index % 2 === 0 ? 248 : 255, index % 2 === 0 ? 249 : 255, index % 2 === 0 ? 250 : 255);
+              doc.rect(15, yPos - 5, 180, 8, 'F');
+              doc.setFont('helvetica', 'bold');
+              doc.text(item.day, 20, yPos);
+              doc.setFont('helvetica', 'normal');
+              doc.text(item.stat.replace('₱', 'PHP '), 80, yPos);
+              yPos += 10;
+            });
+          }
+          
+          // Footer
+          const pageCount = doc.internal.getNumberOfPages();
+          for (let i = 1; i <= pageCount; i++) {
+            doc.setPage(i);
+            doc.setFontSize(9);
+            doc.setTextColor(128, 128, 128);
+            doc.text(
+              `Page ${i} of ${pageCount}`,
+              doc.internal.pageSize.getWidth() / 2,
+              doc.internal.pageSize.getHeight() - 10,
+              { align: 'center' }
+            );
+          }
+          
+          // Save the PDF
+          loadingMessage.textContent = 'Finalizing PDF...';
+          await new Promise(resolve => setTimeout(resolve, 100));
+          
+          const barberNameForFile = barberDisplayName.replace(/[, ]/g, '_');
+          const fileName = `BarberHub_Performance_${barberNameForFile}_${timeRangeText.replace(/\s/g, '_')}_${new Date().toISOString().split('T')[0]}.pdf`;
+          doc.save(fileName);
+          
+          // Show success message in loading modal
+          loadingMessage.textContent = 'PDF downloaded successfully!';
+          const spinner = loadingModal.querySelector('.spinner');
+          if (spinner) {
+            spinner.style.display = 'none';
+          }
+          const successIcon = document.createElement('div');
+          successIcon.innerHTML = '<span style="font-size: 60px; color: #28a745;">✓</span>';
+          loadingModal.querySelector('div > div').insertBefore(successIcon, loadingModal.querySelector('h3'));
+          
+          // Hide loading modal after 1.5 seconds
+          setTimeout(() => {
+            loadingModal.style.display = 'none';
+            // Reset loading modal for next use
+            if (spinner) {
+              spinner.style.display = 'block';
+            }
+            successIcon.remove();
+            loadingMessage.textContent = 'Please wait while we prepare your PDF...';
+          }, 1500);
+          
+        } catch (error) {
+          console.error('Error generating PDF:', error);
+          
+          // Show error in loading modal
+          const loadingModal = document.getElementById('loadingModal');
+          const loadingMessage = document.getElementById('loadingMessage');
+          const spinner = loadingModal.querySelector('.spinner');
+          
+          if (spinner) {
+            spinner.style.display = 'none';
+          }
+          
+          loadingMessage.textContent = 'Error generating PDF. Please try again.';
+          const errorIcon = document.createElement('div');
+          errorIcon.innerHTML = '<span style="font-size: 60px; color: #dc3545;">&#9888;</span>';
+          loadingModal.querySelector('div > div').insertBefore(errorIcon, loadingModal.querySelector('h3'));
+          
+          // Hide error modal after 2 seconds
+          setTimeout(() => {
+            loadingModal.style.display = 'none';
+            // Reset loading modal
+            if (spinner) {
+              spinner.style.display = 'block';
+            }
+            errorIcon.remove();
+            loadingMessage.textContent = 'Please wait while we prepare your PDF...';
+          }, 2000);
+        }
+      };
+    });
+  </script>
+</body>
+</html>
+

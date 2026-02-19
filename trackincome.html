@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub – Track Income</title>
+  <link rel="stylesheet" href="css/cashier.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+  <script>
+    let barberNames = [];
+    
+    // Load barber names from database
+    async function loadBarberNames() {
+      try {
+        const { data: barbers, error } = await supabaseClient
+          .from('barbers')
+          .select('name, profile_image_url')
+          .eq('status', 'active')
+          .order('username');
+        
+        if (error) {
+          console.error('Error loading barbers:', error);
+          barberNames = ['Barber 1', 'Barber 2', 'Barber 3'];
+        } else {
+          barberNames = barbers.map(b => b.name);
+        }
+        
+        // Generate barber KPI cards
+        const grid = document.getElementById('barberKpiGrid');
+        if (grid) {
+          grid.innerHTML = '';
+          barbers.forEach((barber, index) => {
+            const card = document.createElement('div');
+            card.className = 'barber-kpi';
+            card.innerHTML = `
+              <img src="${barber.profile_image_url || 'images/User.png'}" alt="${barber.name}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; margin-bottom: 10px; border: 3px solid #000000;">
+              <div class="barber-name">${barber.name}</div>
+              <div class="barber-metrics"><span class="metric-label">Income:</span><span class="metric-value" id="b${index + 1}Income">₱0</span></div>
+              <div class="barber-metrics"><span class="metric-label">Commission:</span><span class="metric-value" id="b${index + 1}Commission">₱0</span></div>
+            `;
+            grid.appendChild(card);
+          });
+        }
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        barberNames = ['Barber 1', 'Barber 2', 'Barber 3'];
+      }
+    }
+    
+    // Fetch income data from Supabase
+    async function fetchIncomeData(range) {
+      try {
+        const now = new Date();
+        let startDate = new Date();
+        
+        switch(range) {
+          case 'daily':
+            // Today only
+            startDate.setHours(0, 0, 0, 0);
+            break;
+          case 'weekly':
+            startDate.setDate(now.getDate() - 7);
+            break;
+          case 'monthly':
+            startDate.setMonth(now.getMonth() - 1);
+            break;
+          case 'yearly':
+            startDate.setFullYear(now.getFullYear() - 1);
+            break;
+          case 'all':
+            startDate = new Date('2020-01-01');
+            break;
+        }
+
+        // Use local date format
+        const startYear = startDate.getFullYear();
+        const startMonth = String(startDate.getMonth() + 1).padStart(2, '0');
+        const startDay = String(startDate.getDate()).padStart(2, '0');
+        const startDateStr = `${startYear}-${startMonth}-${startDay}`;
+        
+        const endYear = now.getFullYear();
+        const endMonth = String(now.getMonth() + 1).padStart(2, '0');
+        const endDay = String(now.getDate()).padStart(2, '0');
+        const endDateStr = `${endYear}-${endMonth}-${endDay}`;
+
+        console.log('Income date range:', startDateStr, 'to', endDateStr);
+
+        // Fetch ONLY completed appointments (paid)
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .gte('appointment_date', startDateStr)
+          .lte('appointment_date', endDateStr)
+          .eq('status', 'completed');
+
+        if (error) {
+          console.error('Error fetching appointments:', error);
+          const defaultBarbers = {};
+          barberNames.forEach(name => defaultBarbers[name] = 0);
+          return { total: 0, barbers: defaultBarbers, customers: 0 };
+        }
+
+        console.log('Appointments found for income:', appointments?.length || 0);
+
+        // Fetch appointment_persons for group bookings
+        const { data: appointmentPersons, error: personsError } = await supabaseClient
+          .from('appointment_persons')
+          .select('*');
+
+        if (personsError) {
+          console.error('Error fetching appointment persons:', personsError);
+        }
+
+        // Create a map of appointment_id -> persons array
+        const personsMap = {};
+        if (appointmentPersons) {
+          appointmentPersons.forEach(person => {
+            if (!personsMap[person.appointment_id]) {
+              personsMap[person.appointment_id] = [];
+            }
+            personsMap[person.appointment_id].push(person);
+          });
+        }
+
+        // Calculate totals per barber
+        const barberIncome = {};
+        let totalIncome = 0;
+        let totalCustomers = appointments.length;
+
+        appointments.forEach(apt => {
+          // Check if this is a group booking
+          if (apt.is_group_booking && personsMap[apt.id]) {
+            // For group bookings, distribute income per person
+            personsMap[apt.id].forEach(person => {
+              const income = parseFloat(person.price || 0);
+              totalIncome += income;
+              
+              if (!barberIncome[person.barber_name]) {
+                barberIncome[person.barber_name] = 0;
+              }
+              barberIncome[person.barber_name] += income;
+            });
+          } else {
+            // Single booking - credit to main barber
+            const income = parseFloat(apt.price || 350);
+            totalIncome += income;
+            
+            if (!barberIncome[apt.barber_name]) {
+              barberIncome[apt.barber_name] = 0;
+            }
+            barberIncome[apt.barber_name] += income;
+          }
+        });
+
+        console.log('Barber income breakdown:', barberIncome);
+
+        return {
+          total: totalIncome,
+          barbers: barberIncome,
+          customers: totalCustomers
+        };
+
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        return { total: 0, barbers: {}, customers: 0 };
+      }
+    }
+
+    function formatPeso(n){ return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+    
+    async function init() {
+      const filter = document.getElementById('rangeFilter');
+      const COMM_RATE = 0.5;
+      let currentRange = filter.value || 'weekly';
+      
+      // Load barbers first
+      await loadBarberNames();
+      
+      async function render(){
+        const data = await fetchIncomeData(currentRange);
+        const total = data.total;
+        const customers = data.customers;
+        const commission = total * COMM_RATE;
+        
+        document.getElementById('totalIncomeText').textContent = formatPeso(total);
+        document.getElementById('totalCommissionText').textContent = formatPeso(commission);
+        document.getElementById('totalCustomersText').textContent = customers.toLocaleString('en-PH');
+        
+        // Update per-barber stats using dynamic barber names
+        barberNames.forEach((barberName, index) => {
+          const barberIncome = data.barbers[barberName] || 0;
+          const barberCommission = barberIncome * COMM_RATE;
+          
+          const incomeEl = document.getElementById(`b${index + 1}Income`);
+          const commEl = document.getElementById(`b${index + 1}Commission`);
+          
+          if (incomeEl) incomeEl.textContent = formatPeso(barberIncome);
+          if (commEl) commEl.textContent = formatPeso(barberCommission);
+        });
+      }
+      
+      filter.addEventListener('change', ()=>{ currentRange = filter.value; render(); });
+      
+      // Initial render
+      render();
+    }
+    
+    window.addEventListener('DOMContentLoaded', init);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      // Back button behavior
+      (function(){
+        const btn = document.getElementById('trackBackBtn');
+        const ref = document.referrer || '';
+        let target = '';
+        if (ref.includes('admin.html')) target = 'admin.html';
+        if (ref.includes('dashboard.html')) target = 'dashboard.html';
+        btn.addEventListener('click', () => {
+          if (target) { window.location.href = target; }
+          else if (history.length > 1) { history.back(); }
+          else { window.location.href = 'admin.html'; }
+        });
+      })();
+    });
+  </script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Track Income</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Back Button Container -->
+  <div style="max-width: 1200px; margin: 0 auto; padding: 20px 20px 0; text-align: right;">
+    <button id="trackBackBtn" style="background: #fff; border: 1px solid #e0e0e0; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #555; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" onmouseover="this.style.background='#f8f9fa'; this.style.borderColor='#3498db'; this.style.color='#3498db';" onmouseout="this.style.background='#fff'; this.style.borderColor='#e0e0e0'; this.style.color='#555';">
+      <span style="font-size: 18px;">←</span> Back
+    </button>
+  </div>
+
+  <div class="main-flex">
+    <div class="metrics-container">
+      <div class="metrics-header">
+        <h3>Business summary</h3>
+        <select id="rangeFilter" aria-label="Range filter">
+          <option value="daily">Daily</option>
+          <option value="weekly" selected>Weekly</option>
+          <option value="monthly">Monthly</option>
+          <option value="yearly">Yearly</option>
+          <option value="all">All time</option>
+        </select>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total income</div>
+          <div class="kpi-value" id="totalIncomeText">₱0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Barber commission (50%)</div>
+          <div class="kpi-value" id="totalCommissionText">₱0</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Customers</div>
+          <div class="kpi-value" id="totalCustomersText">0</div>
+        </div>
+      </div>
+      <h4 class="section-subtitle">Per barber</h4>
+      <div class="per-barber-grid" id="barberKpiGrid">
+        <!-- Barber KPI cards will be loaded dynamically -->
+        <p style="text-align: center; color: #666; grid-column: 1/-1;">Loading barbers...</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+
+

@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Barber Dashboard</title>
+  <link rel="stylesheet" href="css/barber.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+  <style>
+    /* Minimal modal styles (match customer terms modal) */
+    .terms-modal{display:none;position:fixed;z-index:1000;left:0;top:0;width:100%;height:100%;overflow:auto;background-color:rgba(0,0,0,0.5);} 
+    .terms-modal-content{background-color: #ffffff;margin:2% auto;padding:0;border-radius:12px;width:90%;max-width:800px;max-height:90vh;box-shadow:0 4px 20px rgba(0,0,0,0.3);overflow:hidden;} 
+    .terms-header{display:flex;justify-content:space-between;align-items:center;padding:20px 30px;background: #ffffff;color: #1c1c1c;} 
+    .terms-close{color: #1c1c1c;font-size:28px;font-weight:bold;cursor:pointer;transition:opacity .2s;} 
+    .terms-body{padding:30px;max-height:60vh;overflow-y:auto;} 
+    .terms-footer-buttons{display:flex;gap:15px;justify-content:center;padding:20px 30px;background:#f8f9fa;border-top:1px solid #e9ecef;} 
+    .terms-accept-btn{background: #ffffff;color: #1c1c1c; border: 2px solid #e0e0e0;padding:12px 30px;border-radius:6px;cursor:pointer;font-size:16px;font-weight:600;transition:background 0.2s;} 
+    .terms-accept-btn:hover{background:#333333;}
+    .terms-decline-btn{background:#6c757d;color: #1c1c1c;border:none;padding:12px 30px;border-radius:6px;cursor:pointer;font-size:16px;font-weight:600;} 
+  </style>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #1c1c1c; color: #fff; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #1c1c1c; color: #fff; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Barber Dashboard</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <button class="notification-btn" id="barberNotificationBtn" onclick="toggleNotification('barberNotification')">
+        <img src="images/notification.png" alt="Notifications" class="notification-icon">
+        <span class="notification-count" id="barberNotificationCount">0</span>
+      </button>
+      <a href="index.html" class="logout-btn" id="logoutLink">Logout</a>
+    </div>
+  </nav>
+
+  <!-- Notification Dropdown -->
+  <div class="notification-dropdown" id="barberNotification" style="display: none;">
+    <div class="notification-header">
+      <h4>Notifications</h4>
+      <button class="notification-close" onclick="closeNotification('barberNotification')">&times;</button>
+    </div>
+    <div class="notification-content" id="barberNotificationContent">
+      <!-- Loaded dynamically -->
+    </div>
+  </div>
+
+  <!-- Main Flex Container -->
+  <div class="main-flex" style="margin-top: 40px;">
+    <!-- LEFT COLUMN: Profile -->
+    <div class="profile-card">
+      <img src="images/User.png" alt="Barber Profile" class="profile-img">
+      <h3 id="barberName">Loading...</h3>
+
+      <!-- Profile Info Table -->
+      <table class="profile-info-table">
+        <tbody>
+          <tr><th>Age:</th><td id="barberAge">N/A</td></tr>
+          <tr><th>Years of Experience:</th><td id="barberExperience">N/A</td></tr>
+          <tr><th>Average Rating:</th><td id="averageRating">No ratings yet</td></tr>
+          <tr><th>Address:</th><td id="barberAddress">N/A</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- MIDDLE COLUMN: Appointments -->
+    <div class="appointments-container">
+      <div class="appointments-header">
+        <h2>Appointments</h2>
+        <div class="filter">
+          <label for="viewFilter">View:</label>
+          <select id="viewFilter">
+            <option value="today">Today's Appointments</option>
+            <option value="finished">Finished Appointments</option>
+          </select>
+          <button onclick="loadAppointments()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table class="appointments-table">
+          <thead id="appointmentsHead"></thead>
+          <tbody id="appointmentsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN: Actions -->
+    <div class="side-containers">
+      <div class="card clickable" onclick="location.href=`manageschedule.html?barber=${barberUsername}`">
+        <img src="images/schedule.png" alt="Manage Schedule" class="side-img">
+        <p>Manage Schedule</p>
+      </div>
+      <div class="card clickable" id="requestLeaveCard">
+        <img src="images/leave.png" alt="Request Leave" class="side-img">
+        <p>Request a Leave</p>
+      </div>
+      <div class="card clickable" onclick="location.href=`schedulehistory.html?barber=${barberUsername}`">
+        <img src="images/file.png" alt="Schedule Change History" class="side-img">
+        <p>Schedule Change History</p>
+      </div>
+      <div class="card clickable" onclick="location.href=`viewcommission.html?barber=${barberUsername}`">
+        <img src="images/commission.png" alt="View Commission" class="side-img">
+        <p>View Commission</p>
+      </div>
+  </div>
+</div>
+
+  <!-- Logout Confirmation Modal -->
+  <div id="logoutModal" class="terms-modal" style="display: none;">
+    <div class="terms-modal-content">
+      <div class="terms-header">
+        <h2>Sign out</h2>
+        <span class="terms-close" id="logoutClose">&times;</span>
+      </div>
+      <div class="terms-body">
+        <p>Are you sure you want to sign out?</p>
+      </div>
+      <div class="terms-footer-buttons">
+        <button class="terms-accept-btn" id="confirmLogoutBtn">Yes, sign out</button>
+        <button class="terms-decline-btn" id="cancelLogoutBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Feedback Modal -->
+  <div id="feedbackModal" class="modal">
+    <div class="modal-content">
+      <span class="close-btn">&times;</span>
+      <h3>Customer Feedback</h3>
+      <p><strong>Name:</strong> <span id="modalName"></span></p>
+      <p><strong>Date:</strong> <span id="modalDate"></span></p>
+      <p><strong>Time:</strong> <span id="modalTime"></span></p>
+      <div class="stars">
+        <img id="star1" src="images/full-star.png" alt="Star">
+        <img id="star2" src="images/full-star.png" alt="Star">
+        <img id="star3" src="images/full-star.png" alt="Star">
+        <img id="star4" src="images/full-star.png" alt="Star">
+        <img id="star5" src="images/hollow-star.png" alt="Star">
+      </div>
+      <p><strong>Feedback:</strong></p>
+      <p id="modalFeedback" class="feedback-text"></p>
+      
+      <p><strong>Haircut Description:</strong></p>
+      <p id="modalHaircutDescription" class="haircut-description"></p>
+    </div>
+  </div>
+
+  <!-- Leave Modal -->
+  <div id="leaveModal" class="modal">
+    <div class="modal-content">
+      <span class="close-btn leave-close">&times;</span>
+      <h3>Request a Leave</h3>
+
+      <form id="leaveForm">
+        <label>Leave Date(s):</label>
+        <div id="leaveDatesContainer">
+          <div class="date-wrapper">
+            <input type="date" name="leaveDate[]" required>
+          </div>
+        </div>
+        <button type="button" id="addDateBtn" class="add-date-btn">+ Add Another Date</button>
+
+        <label for="leaveReason">Reason:</label>
+        <textarea id="leaveReason" name="leaveReason" rows="4" placeholder="Type your reason here..."></textarea>
+
+        <button type="submit" class="submit-btn">Submit Request</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // Logout modal wiring for barber
+    (function(){
+      const link = document.getElementById('logoutLink');
+      const modal = document.getElementById('logoutModal');
+      const closeX = document.getElementById('logoutClose');
+      const confirmBtn = document.getElementById('confirmLogoutBtn');
+      const cancelBtn = document.getElementById('cancelLogoutBtn');
+      function open(){ modal.style.display = 'block'; }
+      function close(){ modal.style.display = 'none'; }
+      if (link) link.addEventListener('click', (e)=>{ e.preventDefault(); open(); });
+      if (closeX) closeX.addEventListener('click', close);
+      if (cancelBtn) cancelBtn.addEventListener('click', close);
+      if (confirmBtn) confirmBtn.addEventListener('click', ()=>{
+        try { localStorage.clear(); } catch(_){}
+        window.location.href = 'index.html';
+      });
+      window.addEventListener('click', (event) => { if (event.target === modal) close(); });
+    })();
+
+    const viewFilter = document.getElementById('viewFilter');
+    const appointmentsHead = document.getElementById('appointmentsHead');
+    const appointmentsBody = document.getElementById('appointmentsBody');
+
+    // Get barber info from URL or localStorage
+    const urlParams = new URLSearchParams(window.location.search);
+    let barberUsername = urlParams.get('barber') || localStorage.getItem('userId') || 'barber1';
+    
+    let barberDisplayName = 'Barber'; // Default fallback
+    
+    // Load barber profile from database
+    async function loadBarberInfo() {
+      try {
+        const { data, error } = await supabaseClient
+          .from('barbers')
+          .select('*')
+          .eq('username', barberUsername)
+          .single();
+        
+        if (error) throw error;
+        
+        if (data) {
+          barberDisplayName = data.name;
+          
+          // Update UI with all profile information
+          document.getElementById('barberName').textContent = barberDisplayName;
+          document.getElementById('barberAddress').textContent = data.address || 'N/A';
+          document.getElementById('barberExperience').textContent = data.experience_level || 'N/A';
+          
+          // Display age from database
+          document.getElementById('barberAge').textContent = data.age || 'N/A';
+          
+          // Update profile image
+          if (data.profile_image_url) {
+            document.querySelector('.profile-img').src = data.profile_image_url;
+          }
+          
+          // Load ratings
+          await loadRatings();
+        } else {
+          console.warn('Barber not found in database');
+        }
+      } catch (err) {
+        console.error('Error loading barber info:', err);
+        showAlertModal('Failed to load profile. Please refresh the page.');
+      }
+    }
+    
+    // Load ratings from feedback table
+    async function loadRatings() {
+      try {
+        const { data: feedbackData } = await supabaseClient
+          .from('feedback')
+          .select('rating')
+          .eq('barber_name', barberDisplayName);
+        
+        if (feedbackData && feedbackData.length > 0) {
+          const totalRating = feedbackData.reduce((sum, f) => sum + (f.rating || 0), 0);
+          const avgRating = totalRating / feedbackData.length;
+          const roundedAvg = Math.round(avgRating * 10) / 10;
+          const fullStars = Math.floor(avgRating);
+          const starsDisplay = '★'.repeat(fullStars) + '☆'.repeat(5 - fullStars);
+          document.getElementById('averageRating').textContent = `${starsDisplay} (${roundedAvg}/5)`;
+        }
+      } catch (err) {
+        console.error('Error loading ratings:', err);
+      }
+    }
+    
+    // Call loadBarberInfo first before loading appointments
+    loadBarberInfo();
+
+    // Data arrays - will be populated from Supabase
+    let todayAppointments = [];
+    let finishedAppointments = [];
+
+    // Load appointments from Supabase
+    async function loadAppointments() {
+      try {
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        // Get appointment IDs where this barber was involved in group bookings
+        const { data: personData, error: personError } = await supabaseClient
+          .from('appointment_persons')
+          .select('appointment_id')
+          .eq('barber_name', barberDisplayName);
+        
+        const groupAppointmentIds = personData?.map(p => p.appointment_id) || [];
+        
+        // Load today's appointments
+        const { data: todayData, error: todayError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('appointment_date', today)
+          .in('status', ['confirmed', 'pending'])
+          .order('appointment_time', { ascending: true });
+        
+        if (!todayError && todayData) {
+          // Filter to include appointments where barber is main or in group
+          const filteredToday = todayData.filter(apt => 
+            apt.barber_name === barberDisplayName || groupAppointmentIds.includes(apt.id)
+          );
+          todayAppointments = filteredToday.map(apt => ({
+            name: apt.customer_name,
+            time: formatTime(apt.appointment_time)
+          }));
+        }
+        
+        // Load finished appointments (with or without feedback)
+        const { data: finishedData, error: finishedError } = await supabaseClient
+          .from('appointments')
+          .select(`
+            *,
+            feedback(
+              id,
+              barber_name,
+              rating,
+              comment,
+              is_highlighted,
+              created_at
+            )
+          `)
+          .eq('status', 'completed')
+          .order('appointment_date', { ascending: false })
+          .limit(50);
+        
+        if (!finishedError && finishedData) {
+          // Filter to include appointments where barber is main or in group
+          const filteredFinished = finishedData.filter(apt => 
+            apt.barber_name === barberDisplayName || groupAppointmentIds.includes(apt.id)
+          );
+          finishedAppointments = filteredFinished.map(apt => {
+            // Find feedback for this specific barber
+            let barberFeedback = null;
+            if (apt.feedback && apt.feedback.length > 0) {
+              barberFeedback = apt.feedback.find(f => f.barber_name === barberDisplayName) || apt.feedback[0];
+            }
+
+            const parsed = barberFeedback ? parseFeedbackComment(barberFeedback.comment) : null;
+            
+            return {
+              id: apt.id,
+              feedbackId: barberFeedback ? barberFeedback.id : null,
+              name: apt.customer_name,
+              date: apt.appointment_date,
+              time: formatTime(apt.appointment_time),
+              rating: barberFeedback ? barberFeedback.rating : 0,
+              feedback: parsed ? parsed.feedbackText : 'No feedback yet',
+              haircutDescription: parsed ? parsed.haircutDescription : 'Not provided',
+              highlighted: barberFeedback ? barberFeedback.is_highlighted : false,
+              hasFeedback: barberFeedback !== null
+            };
+          });
+        }
+        
+        // Render the current view
+        renderTable(viewFilter.value);
+        
+        // Load barber's average rating
+        loadBarberRating();
+        
+      } catch (err) {
+        console.error('Error loading appointments:', err);
+        todayAppointments = [];
+        finishedAppointments = [];
+        renderTable(viewFilter.value);
+      }
+    }
+    
+    // Load barber's average rating
+    async function loadBarberRating() {
+      try {
+        const { data, error } = await supabaseClient
+          .from('feedback')
+          .select('rating')
+          .eq('barber_name', barberDisplayName);
+        
+        const ratingElement = document.getElementById('averageRating');
+        
+        if (error || !data || data.length === 0) {
+          if (ratingElement) ratingElement.textContent = 'No ratings yet';
+        } else {
+          const totalRating = data.reduce((sum, feedback) => sum + (feedback.rating || 0), 0);
+          const avgRating = totalRating / data.length;
+          const roundedAvg = Math.round(avgRating * 10) / 10;
+          const fullStars = Math.floor(avgRating);
+          const hasHalfStar = (avgRating - fullStars) >= 0.5;
+          
+          let starsDisplay = '★'.repeat(fullStars);
+          if (hasHalfStar && fullStars < 5) {
+            starsDisplay += '★';
+          }
+          starsDisplay += '☆'.repeat(5 - starsDisplay.length);
+          
+          if (ratingElement) {
+            ratingElement.textContent = `${starsDisplay} (${roundedAvg}/5 from ${data.length} reviews)`;
+          }
+        }
+      } catch (err) {
+        console.error('Error loading rating:', err);
+      }
+    }
+    
+    // Format time helper
+    function formatTime(timeStr) {
+      if (!timeStr) return 'N/A';
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    }
+
+    function parseFeedbackComment(comment) {
+      const raw = (comment ?? '').toString().trim();
+      if (!raw) {
+        return { haircutDescription: 'Not provided', feedbackText: 'No feedback yet' };
+      }
+
+      // feedback.html stores: `Haircut: <desc>\n\n<feedback>`
+      const match = raw.match(/^Haircut:\s*(.+?)(?:\r?\n\r?\n|\r?\n)([\s\S]*)$/i);
+      if (match) {
+        const haircutDescription = (match[1] || '').trim() || 'Not provided';
+        const feedbackText = (match[2] || '').trim() || 'No feedback provided';
+        return { haircutDescription, feedbackText };
+      }
+
+      return { haircutDescription: 'Not provided', feedbackText: raw };
+    }
+
+    function renderTable(type) {
+      appointmentsBody.innerHTML = '';
+      if (type === 'today') {
+        appointmentsHead.innerHTML = `
+          <tr>
+            <th>Customer Name</th>
+            <th>Time</th>
+          </tr>
+        `;
+        todayAppointments.forEach(app => {
+          appointmentsBody.innerHTML += `
+            <tr>
+              <td>${app.name}</td>
+              <td>${app.time}</td>
+            </tr>
+          `;
+        });
+      } else {
+        appointmentsHead.innerHTML = `
+          <tr>
+            <th>Highlight</th>
+            <th>Customer Name</th>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Rating</th>
+            <th>Action</th>
+          </tr>
+        `;
+        finishedAppointments.forEach((app, index) => {
+          appointmentsBody.innerHTML += `
+            <tr>
+              <td>
+                <button class="highlight-btn" data-index="${index}" onclick="toggleHighlight(${index})" title="Toggle Highlight">
+                  <img src="images/highlight.png" alt="Highlight" class="highlight-icon ${app.highlighted ? 'highlighted' : ''}">
+                </button>
+              </td>
+              <td>${app.name}</td>
+              <td>${app.date}</td>
+              <td>${app.time}</td>
+              <td>${'★'.repeat(app.rating)}${'☆'.repeat(5 - app.rating)}</td>
+              <td><button class="view-feedback" data-index="${index}">View Feedback</button></td>
+            </tr>
+          `;
+        });
+      }
+    }
+
+    viewFilter.addEventListener('change', () => renderTable(viewFilter.value));
+    
+    // Load appointments and notifications on page load
+    loadAppointments();
+    loadBarberNotifications();
+    
+    // Load barber notifications
+    async function loadBarberNotifications() {
+      try {
+        const notifications = [];
+        const now = new Date();
+        
+        // Get appointment IDs where this barber was involved in group bookings
+        const { data: personData, error: personError } = await supabaseClient
+          .from('appointment_persons')
+          .select('appointment_id')
+          .eq('barber_name', barberDisplayName);
+        
+        const groupAppointmentIds = personData?.map(p => p.appointment_id) || [];
+        
+        // Get today's appointments
+        const today = new Date().toISOString().split('T')[0];
+        const { data: todayApts, error: aptsError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('appointment_date', today)
+          .in('status', ['pending', 'confirmed']);
+        
+        // Filter to include appointments where barber is main or in group
+        const todayBarberApts = todayApts?.filter(apt => 
+          apt.barber_name === barberDisplayName || groupAppointmentIds.includes(apt.id)
+        ) || [];
+        
+        if (!aptsError && todayBarberApts.length > 0) {
+          notifications.push({
+            icon: '📅',
+            title: `${todayBarberApts.length} Appointments Today`,
+            message: `You have ${todayBarberApts.length} appointment(s) scheduled for today`,
+            time: 'Today',
+            priority: 1
+          });
+        }
+        
+        // Get new appointments (booked in last 24 hours)
+        const { data: allApts, error: allAptsError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .order('created_at', { ascending: false });
+        
+        // Filter to include appointments where barber is main or in group
+        const allBarberApts = allApts?.filter(apt => 
+          apt.barber_name === barberDisplayName || groupAppointmentIds.includes(apt.id)
+        ) || [];
+        
+        if (!allAptsError && allBarberApts) {
+          allBarberApts.forEach(apt => {
+            const createdDate = new Date(apt.created_at);
+            const hoursAgo = (now - createdDate) / (1000 * 60 * 60);
+            
+            // New appointment notifications (created in last 24 hours)
+            if (hoursAgo < 24 && apt.status === 'pending') {
+              const groupText = apt.is_group_booking ? ' (Group Booking)' : '';
+              notifications.push({
+                icon: '🔔',
+                title: 'New Appointment Booked' + groupText,
+                message: `${apt.customer_name} booked an appointment on ${apt.appointment_date} at ${formatTime(apt.appointment_time)}`,
+                time: formatTimeAgo(createdDate),
+                priority: 0
+              });
+            }
+          });
+        }
+        
+        // Get new feedback (created in last 7 days)
+        const { data: feedbacks, error: feedbackError } = await supabaseClient
+          .from('feedback')
+          .select('*')
+          .eq('barber_name', barberDisplayName)
+          .order('created_at', { ascending: false });
+        
+        if (!feedbackError && feedbacks) {
+          feedbacks.forEach(feedback => {
+            const createdDate = new Date(feedback.created_at);
+            const daysAgo = (now - createdDate) / (1000 * 60 * 60 * 24);
+            
+            // New feedback notifications (created in last 7 days)
+            if (daysAgo < 7) {
+              const stars = '⭐'.repeat(feedback.rating);
+              notifications.push({
+                icon: '💬',
+                title: 'New Customer Feedback',
+                message: `${feedback.customer_name || 'A customer'} left ${stars} ${feedback.rating}/5 rating${feedback.comment ? ': "' + feedback.comment.substring(0, 50) + '..."' : ''}`,
+                time: formatTimeAgo(createdDate),
+                priority: 2
+              });
+            }
+          });
+        }
+        
+        // Get schedule change requests
+        const { data: scheduleRequests, error: schedError } = await supabaseClient
+          .from('schedule_changes')
+          .select('*')
+          .eq('barber_name', barberDisplayName)
+          .order('created_at', { ascending: false })
+          .limit(5);
+        
+        if (!schedError && scheduleRequests) {
+          scheduleRequests.forEach(req => {
+            const createdDate = new Date(req.created_at);
+            const statusIcon = req.status === 'approved' ? '✅' : req.status === 'declined' ? '❌' : '⏳';
+            const statusText = req.status.charAt(0).toUpperCase() + req.status.slice(1);
+            
+            notifications.push({
+              icon: statusIcon,
+              title: `${req.request_type === 'leave' ? 'Leave' : 'Schedule'} Request ${statusText}`,
+              message: req.reason || `Your ${req.request_type} request has been ${req.status}`,
+              time: formatTimeAgo(createdDate),
+              priority: req.status === 'pending' ? 0 : 2
+            });
+          });
+        }
+        
+        // Sort by priority
+        notifications.sort((a, b) => a.priority - b.priority);
+        
+        // Limit to 10 most recent notifications
+        const recentNotifications = notifications.slice(0, 10);
+        
+        // Update UI
+        const countElement = document.getElementById('barberNotificationCount');
+        const contentElement = document.getElementById('barberNotificationContent');
+        
+        if (countElement) {
+          countElement.textContent = recentNotifications.length;
+          countElement.style.display = recentNotifications.length > 0 ? 'inline-block' : 'none';
+        }
+        
+        if (contentElement) {
+          if (recentNotifications.length === 0) {
+            contentElement.innerHTML = '<div class="notification-item"><p style="text-align:center; color:#999;">No new notifications</p></div>';
+          } else {
+            contentElement.innerHTML = recentNotifications.map(n => `
+              <div class="notification-item">
+                <div class="notification-icon-small">${n.icon}</div>
+                <div class="notification-details">
+                  <p class="notification-title">${n.title}</p>
+                  <p class="notification-message">${n.message}</p>
+                  <span class="notification-time">${n.time}</span>
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+      } catch (err) {
+        console.error('Error loading barber notifications:', err);
+      }
+    }
+    
+    // Format time ago helper
+    function formatTimeAgo(date) {
+      const now = new Date();
+      const diff = now - date;
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor(diff / (1000 * 60));
+      
+      if (minutes < 1) return 'Just now';
+      if (hours < 1) return `${minutes} minutes ago`;
+      if (hours < 24) return `${hours} hours ago`;
+      return `${Math.floor(hours / 24)} days ago`;
+    }
+    
+    // Format time for display (convert 24h to 12h)
+    function formatTime(timeStr) {
+      if (!timeStr) return 'N/A';
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    }
+
+    // Toggle highlight function
+    async function toggleHighlight(index) {
+      const appointment = finishedAppointments[index];
+      
+      // Check if appointment has feedback
+      if (!appointment.hasFeedback || !appointment.feedbackId) {
+        showAlertModal('This appointment has no feedback yet. Only appointments with feedback can be highlighted.');
+        return;
+      }
+      
+      const newHighlightState = !appointment.highlighted;
+      
+      try {
+        // Update in database
+        const { error } = await supabaseClient
+          .from('feedback')
+          .update({ is_highlighted: newHighlightState })
+          .eq('id', appointment.feedbackId);
+        
+        if (error) {
+          console.error('Error updating highlight:', error);
+          showAlertModal('Failed to update highlight. Please try again.');
+          return;
+        }
+        
+        // Update local state
+        finishedAppointments[index].highlighted = newHighlightState;
+        renderTable('finished'); // Re-render the table
+        
+        // Show feedback message
+        if (newHighlightState) {
+          alert(`Feedback from ${appointment.name} has been highlighted and will appear in customer view.`);
+        } else {
+          alert(`Feedback from ${appointment.name} has been unhighlighted.`);
+        }
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        showAlertModal('An error occurred. Please try again.');
+      }
+    }
+
+    // Feedback modal
+    const feedbackModal = document.getElementById('feedbackModal');
+    const feedbackClose = feedbackModal.querySelector('.close-btn');
+    feedbackClose.onclick = () => feedbackModal.style.display = 'none';
+    window.onclick = e => {
+      if (e.target === feedbackModal) feedbackModal.style.display = 'none';
+      if (e.target === leaveModal) leaveModal.style.display = 'none';
+    };
+
+    document.addEventListener('click', e => {
+      if (e.target.classList.contains('view-feedback')) {
+        const idx = e.target.dataset.index;
+        const app = finishedAppointments[idx];
+        document.getElementById('modalName').textContent = app.name;
+        document.getElementById('modalDate').textContent = app.date;
+        document.getElementById('modalTime').textContent = app.time;
+        document.getElementById('modalFeedback').textContent = app.feedback;
+        document.getElementById('modalHaircutDescription').textContent = app.haircutDescription;
+
+        // Update stars
+        for (let i = 1; i <= 5; i++) {
+          document.getElementById(`star${i}`).src = i <= app.rating ? 'images/full-star.png' : 'images/hollow-star.png';
+        }
+
+        feedbackModal.style.display = 'block';
+      }
+    });
+
+    // Leave modal
+    const leaveCard = document.getElementById('requestLeaveCard');
+    const leaveModal = document.getElementById('leaveModal');
+    const leaveClose = document.querySelector('.leave-close');
+
+    leaveCard.addEventListener('click', () => {
+      leaveModal.style.display = 'block';
+    });
+
+    leaveClose.onclick = () => leaveModal.style.display = 'none';
+
+    // Add another date input with remove button
+    const addDateBtn = document.getElementById('addDateBtn');
+    const leaveDatesContainer = document.getElementById('leaveDatesContainer');
+
+    addDateBtn.addEventListener('click', () => {
+      const wrapper = document.createElement('div');
+      wrapper.classList.add('date-wrapper');
+      wrapper.innerHTML = `
+        <input type="date" name="leaveDate[]" required>
+        <button type="button" class="remove-date-btn">×</button>
+      `;
+      leaveDatesContainer.appendChild(wrapper);
+    });
+
+    // Handle remove date button clicks
+    leaveDatesContainer.addEventListener('click', e => {
+      if (e.target.classList.contains('remove-date-btn')) {
+        e.target.parentElement.remove();
+      }
+    });
+
+    // Handle form submit
+    document.getElementById('leaveForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      // Get all leave dates
+      const dateInputs = document.querySelectorAll('#leaveDatesContainer input[type="date"]');
+      const dates = Array.from(dateInputs).map(input => input.value).filter(d => d);
+      
+      if (dates.length === 0) {
+        showAlertModal('Please select at least one date.');
+        return;
+      }
+      
+      const reason = document.getElementById('leaveReason').value || 'Leave request';
+      
+      // Sort dates
+      dates.sort();
+      const startDate = dates[0];
+      const endDate = dates[dates.length - 1];
+      
+      try {
+        // Insert leave request into schedule_changes table
+        const { error } = await supabaseClient
+          .from('schedule_changes')
+          .insert({
+            barber_name: barberDisplayName,
+            request_type: 'leave',
+            start_date: startDate,
+            end_date: endDate,
+            leave_type: dates.length === 1 ? 'Single Day' : 'Multiple Days',
+            reason: reason,
+            status: 'pending'
+          });
+        
+        if (error) {
+          console.error('Error submitting leave request:', error);
+          showAlertModal('Failed to submit leave request. Please try again.');
+          return;
+        }
+        
+        showAlertModal('Leave request submitted successfully!');
+        leaveModal.style.display = 'none';
+        
+        // Reset form
+        document.getElementById('leaveForm').reset();
+        
+        // Reload notifications to show new pending request
+        loadBarberNotifications();
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        showAlertModal('An error occurred. Please try again.');
+      }
+    });
+
+    // Notification functionality
+    function toggleNotification(notificationId) {
+      const notification = document.getElementById(notificationId);
+      if (notification) {
+        if (notification.style.display === 'none' || notification.style.display === '') {
+          notification.style.display = 'block';
+          // Clear notification count when opened
+          const countElement = document.getElementById('barberNotificationCount');
+          if (countElement) {
+            countElement.style.display = 'none';
+          }
+        } else {
+          notification.style.display = 'none';
+        }
+      }
+    }
+
+    function closeNotification(notificationId) {
+      const notification = document.getElementById(notificationId);
+      if (notification) {
+        notification.style.display = 'none';
+      }
+    }
+
+    // Close notification when clicking outside
+    window.addEventListener('click', (event) => {
+      const notification = document.getElementById('barberNotification');
+      const notificationBtn = document.getElementById('barberNotificationBtn');
+      
+      if (notification && !notification.contains(event.target) && !notificationBtn.contains(event.target)) {
+        notification.style.display = 'none';
+      }
+    });
+  
+function showAlertModal(message, title) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+}
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+});</script>
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+
+

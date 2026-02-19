@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub – Feedbacks</title>
+  <link rel="stylesheet" href="css/customer.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Feedbacks</span>
+      </div>
+    </div>
+  </nav>
+
+  <div class="main-flex" style="padding: 40px 20px; max-width: 1400px; margin: 0 auto;">
+    <div style="flex: 1; max-width: 1200px; margin: 0 auto;">
+      <div style="background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 15px;">
+          <h2 id="fbTitle" style="margin: 0; font-size: 24px; color: #333;">Feedbacks</h2>
+          <div style="display:flex; gap:12px; align-items:center;">
+            <div>
+              <label for="starFilter" style="font-size:14px; color:#666; margin-right:8px;">Filter by Rating:</label>
+              <select id="starFilter" style="padding:10px 14px; border:1px solid #ddd; border-radius:8px; font-size: 14px; min-width: 140px;">
+                <option value="all" selected>All Ratings</option>
+                <option value="5">5 Stars</option>
+                <option value="4">4 Stars</option>
+                <option value="3">3 Stars</option>
+                <option value="2">2 Stars</option>
+                <option value="1">1 Star</option>
+              </select>
+            </div>
+            <button id="fbBackBtn" style="padding: 10px 20px; background: #000000; color: #fff; border: none; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 14px;">Back</button>
+          </div>
+        </div>
+
+        <div id="fbList" style="display:flex; flex-direction:column; gap:12px; min-height: 200px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="fbModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);align-items:center;justify-content:center;padding:20px;">
+    <div class="modal-content" style="background:#fff;border-radius:10px;max-width:520px;width:100%;box-shadow:0 10px 30px rgba(0,0,0,0.15);">
+      <div class="modal-header" style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #eee;">
+        <h3 id="fbModalTitle" style="margin:0;">Feedback</h3>
+        <button id="fbClose" class="close-btn" style="background:transparent;border:none;font-size:22px;cursor:pointer;">×</button>
+      </div>
+      <div class="modal-body" id="fbModalBody" style="padding:16px;"></div>
+      <div class="modal-footer" style="display:flex;gap:10px;justify-content:flex-end;padding:12px 16px;border-top:1px solid #eee;">
+        <button id="fbOk" class="book-btn" style="width:auto; background:#000000; color:#fff;">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allFeedback = [];
+    let currentBarber = '';
+
+    // Load feedback from database
+    async function loadFeedback(barberName) {
+      try {
+        const { data, error } = await supabaseClient
+          .from('feedback')
+          .select('*')
+          .eq('barber_name', barberName)
+          .order('created_at', { ascending: false });
+        
+        if (error) {
+          console.error('Error loading feedback:', error);
+          return [];
+        }
+        
+        return data || [];
+      } catch (err) {
+        console.error('Error:', err);
+        return [];
+      }
+    }
+
+    function starText(n){ return '★'.repeat(n) + '☆'.repeat(5-n); }
+
+    function renderList(star){
+      const list = document.getElementById('fbList');
+      list.innerHTML = '';
+      const filtered = star === 'all' ? allFeedback : allFeedback.filter(i => String(i.rating) === String(star));
+      if (!filtered.length){
+        const p = document.createElement('p'); p.textContent = 'No feedback found.'; p.style.color = '#666';
+        list.appendChild(p); return;
+      }
+      filtered.forEach(item => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:#f8f9fa; border:1px solid #e9ecef; border-radius:10px; padding:16px 20px; transition: all 0.2s;';
+        row.onmouseenter = () => row.style.background = '#e9ecef';
+        row.onmouseleave = () => row.style.background = '#f8f9fa';
+        
+        const left = document.createElement('div');
+        left.style.flex = '1';
+        const name = document.createElement('p'); 
+        name.textContent = item.customer_name || 'Anonymous'; 
+        name.style.cssText = 'font-weight:700; font-size:16px; margin:0 0 6px 0; color:#333;';
+        const date = new Date(item.created_at);
+        const formattedDate = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        const formattedTime = date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+        const sub = document.createElement('p'); 
+        sub.textContent = `${formattedDate} • ${formattedTime} • ${starText(item.rating)}`; 
+        sub.style.cssText = 'color:#666; font-size:14px; margin:0;';
+        left.appendChild(name); 
+        left.appendChild(sub);
+        
+        const right = document.createElement('div');
+        const btn = document.createElement('button'); 
+        btn.textContent = 'View Feedback'; 
+        btn.style.cssText = 'padding:10px 18px; background:#000000; color: #fff; border:none; border-radius:6px; cursor:pointer; font-weight:600; font-size:14px; transition: background 0.2s;';
+        btn.onmouseenter = () => btn.style.background = '#333';
+        btn.onmouseleave = () => btn.style.background = '#000000';
+        btn.addEventListener('click', () => openModal(item));
+        right.appendChild(btn);
+        
+        row.appendChild(left); 
+        row.appendChild(right);
+        list.appendChild(row);
+      });
+    }
+
+    function openModal(item){
+      document.getElementById('fbModalTitle').textContent = `Feedback from ${item.customer_name || 'Anonymous'}`;
+      document.getElementById('fbModalBody').innerHTML = `<p style=\"margin-bottom:8px;\"><strong>Rating:</strong> ${starText(item.rating)}</p><p>${item.comment || 'No comment provided'}</p>`;
+      document.getElementById('fbModal').style.display = 'flex';
+    }
+    function closeModal(){ document.getElementById('fbModal').style.display = 'none'; }
+
+    (async function init(){
+      const params = new URLSearchParams(window.location.search);
+      currentBarber = params.get('barber') || 'John Smith';
+      document.getElementById('fbTitle').textContent = `Feedbacks for ${currentBarber}`;
+      
+      // Load feedback from database
+      allFeedback = await loadFeedback(currentBarber);
+      
+      document.getElementById('starFilter').addEventListener('change', () => renderList(document.getElementById('starFilter').value));
+      document.getElementById('fbBackBtn').addEventListener('click', () => { window.history.length > 1 ? history.back() : window.location.href = 'performance.html'; });
+      document.getElementById('fbOk').addEventListener('click', closeModal);
+      document.getElementById('fbClose').addEventListener('click', closeModal);
+      renderList('all');
+    })();
+  </script>
+</body>
+</html>
+
+

@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub � View Commission</title>
+  <link rel="stylesheet" href="css/viewcommission.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>View Commission</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Back Button Container -->
+  <div style="max-width: 1200px; margin: 0 auto; padding: 20px 20px 0; text-align: right;">
+    <button id="commissionBackBtn" style="background: #fff; border: 1px solid #e0e0e0; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #555; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" onmouseover="this.style.background='#f8f9fa'; this.style.borderColor='#3498db'; this.style.color='#3498db';" onmouseout="this.style.background='#fff'; this.style.borderColor='#e0e0e0'; this.style.color='#555';">
+      Back
+    </button>
+  </div>
+
+  <div class="commission-flex">
+    <div class="left-panel">
+      <!-- Container 1 -->
+      <div class="big-box">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <select id="timeRangeFilter" class="filter-dropdown">
+            <option value="weekly">This Week</option>
+            <option value="monthly">This Month</option>
+            <option value="daily">Today</option>
+            <option value="all">All Time</option>
+          </select>
+          <button onclick="fetchCommissionData()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+        </div>
+
+        <h3>Haircuts Given:</h3>
+        <div class="haircuts-box" id="haircutsGiven">0</div>
+
+        <div class="totals">
+          <p><strong>Total Earnings:</strong> ₱<span id="totalEarnings">0</span></p>
+          <p><strong>Days Present:</strong> <span id="daysPresent">0</span></p>
+        </div>
+      </div>
+
+      <!-- Container 2 -->
+      <div class="small-box">
+        <img src="images/commission-icon.png" alt="Commission" class="small-icon">
+        <div class="small-text">
+          <p><strong>Commission:</strong></p>
+          <p id="commissionPercent">50%</p>
+        </div>
+      </div>
+
+      <!-- Container 3 -->
+      <div class="small-box">
+        <img src="images/totalcommission-icon.png" alt="Total Commission" class="small-icon">
+        <div class="small-text">
+          <p><strong>Total Commission:</strong></p>
+          <p>₱<span id="totalCommission"></span></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL -->
+    <div class="charts-container" style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px;">
+      <div class="kpi-card" style="background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+        <div class="kpi-label" style="font-size: 14px; color: #666; margin-bottom: 8px;">Total Haircuts (Last 7 Days)</div>
+        <div class="kpi-value" id="kpiTotalHaircuts" style="font-size: 32px; font-weight: 700; color: #333;">0</div>
+      </div>
+      
+      <div class="kpi-card" style="background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+        <div class="kpi-label" style="font-size: 14px; color: #666; margin-bottom: 8px;">Total Earnings (Last 7 Days)</div>
+        <div class="kpi-value" id="kpiTotalEarnings" style="font-size: 32px; font-weight: 700; color: #333;">₱0</div>
+      </div>
+      
+      <div class="kpi-card" style="background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+        <div class="kpi-label" style="font-size: 14px; color: #666; margin-bottom: 8px;">Average per Day</div>
+        <div class="kpi-value" id="kpiAvgPerDay" style="font-size: 32px; font-weight: 700; color: #333;">0</div>
+      </div>
+      
+      <div class="kpi-card" style="background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08);">
+        <div class="kpi-label" style="font-size: 14px; color: #666; margin-bottom: 8px;">Peak Day</div>
+        <div class="kpi-value" id="kpiPeakDay" style="font-size: 32px; font-weight: 700; color: #333;">�</div>
+      </div>
+      
+      <div class="kpi-card" style="background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); grid-column: span 2;">
+        <div class="kpi-label" style="font-size: 14px; color: #666; margin-bottom: 12px;">Daily Breakdown</div>
+        <ul id="dailyBreakdown" style="list-style: none; padding: 0; margin: 0;">
+          <!-- Loaded dynamically -->
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Get barber info from URL or localStorage
+    const urlParams = new URLSearchParams(window.location.search);
+    const barberUsername = urlParams.get('barber') || localStorage.getItem('barberUsername') || localStorage.getItem('userId');
+    
+    const barberNames = {
+      'barber1': 'Jeff',
+      'barber2': 'Dave',
+      'barber3': 'Renz'
+    };
+    const barberDisplayName = barberNames[barberUsername] || 'Jeff';
+    
+    console.log('View Commission - Barber Username:', barberUsername);
+    console.log('View Commission - Barber Display Name:', barberDisplayName);
+
+    // Fetch commission data from database
+    async function fetchCommissionData() {
+      try {
+        const timeRange = document.getElementById('timeRangeFilter')?.value || 'weekly';
+        const now = new Date();
+        let startDate = new Date();
+        let numDays = 7;
+        
+        switch(timeRange) {
+          case 'daily':
+            startDate.setHours(0, 0, 0, 0);
+            numDays = 1;
+            break;
+          case 'weekly':
+            startDate.setDate(now.getDate() - 6);
+            numDays = 7;
+            break;
+          case 'monthly':
+            startDate.setDate(now.getDate() - 29);
+            numDays = 30;
+            break;
+          case 'all':
+            startDate = new Date('2020-01-01');
+            numDays = Math.ceil((now - startDate) / (1000 * 60 * 60 * 24));
+            break;
+        }
+        
+        // Get dates using LOCAL dates
+        const dates = [];
+        const dateObjs = [];
+        for (let i = numDays - 1; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(now.getDate() - i);
+          // Use local date format YYYY-MM-DD
+          const year = d.getFullYear();
+          const month = String(d.getMonth() + 1).padStart(2, '0');
+          const day = String(d.getDate()).padStart(2, '0');
+          dates.push(`${year}-${month}-${day}`);
+          dateObjs.push(new Date(d));
+        }
+
+        const startDateStr = dates[0];
+        const endDateStr = dates[dates.length - 1];
+
+        console.log('Fetching appointments for barber:', barberDisplayName);
+        console.log('Date range:', startDateStr, 'to', endDateStr);
+
+        // Fetch person appointments where this barber was involved in group bookings
+        const { data: personAppointments, error: personError } = await supabaseClient
+          .from('appointment_persons')
+          .select('appointment_id, price, barber_name')
+          .eq('barber_name', barberDisplayName);
+
+        console.log('Person appointments for', barberDisplayName, ':', personAppointments);
+
+        const personAppointmentIds = new Set(personAppointments?.map(p => p.appointment_id) || []);
+
+        // Fetch ONLY completed appointments (paid)
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .gte('appointment_date', startDateStr)
+          .lte('appointment_date', endDateStr)
+          .eq('status', 'completed');
+
+        if (error) {
+          console.error('Error fetching data:', error);
+          return;
+        }
+
+        // Filter appointments where this barber was involved
+        const barberAppointments = appointments?.filter(apt => {
+          return apt.barber_name === barberDisplayName || personAppointmentIds.has(apt.id);
+        }) || [];
+
+        console.log('Filtered appointments for', barberDisplayName, ':', barberAppointments.length);
+        console.log('Appointments:', barberAppointments);
+
+        // Group by day of week (all Mondays, all Tuesdays, etc.)
+        const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+        const haircutsByDayOfWeek = [0, 0, 0, 0, 0, 0, 0]; // Sun-Sat
+        const earningsByDayOfWeek = [0, 0, 0, 0, 0, 0, 0];
+        const dayCount = [0, 0, 0, 0, 0, 0, 0]; // Count how many of each day
+
+        barberAppointments.forEach(apt => {
+          const aptDate = new Date(apt.appointment_date + 'T00:00:00');
+          const dayOfWeek = aptDate.getDay(); // 0=Sunday, 6=Saturday
+          
+          if (apt.is_group_booking && personAppointmentIds.has(apt.id)) {
+            // For group bookings, only count this barber's portion
+            const barberPerson = personAppointments.find(p => p.appointment_id === apt.id);
+            if (barberPerson) {
+              console.log('Group booking - adding haircut and earnings:', barberPerson.price);
+              haircutsByDayOfWeek[dayOfWeek]++;
+              earningsByDayOfWeek[dayOfWeek] += parseFloat(barberPerson.price || 0);
+            }
+          } else if (apt.barber_name === barberDisplayName) {
+            // Single booking
+            console.log('Single booking - adding haircut and earnings:', apt.price);
+            haircutsByDayOfWeek[dayOfWeek]++;
+            earningsByDayOfWeek[dayOfWeek] += parseFloat(apt.price || 350);
+          }
+        });
+        
+        // Count which days actually appeared in date range
+        dateObjs.forEach(d => {
+          dayCount[d.getDay()]++;
+        });
+
+        // Calculate totals
+        const totalHaircuts = haircutsByDayOfWeek.reduce((a,b)=>a+b,0);
+        const totalEarnings = earningsByDayOfWeek.reduce((a,b)=>a+b,0);
+        const avgPerDay = (totalHaircuts / numDays).toFixed(1);
+        
+        // Find peak day(s) - could be multiple with same count
+        const maxCuts = Math.max(...haircutsByDayOfWeek);
+        const peakDays = [];
+        for (let i=0; i<7; i++){
+          if (haircutsByDayOfWeek[i] === maxCuts && maxCuts > 0) {
+            peakDays.push(dayNames[i]);
+          }
+        }
+        const peakDayText = maxCuts > 0 ? peakDays.join(' & ') + ' (' + maxCuts + ')' : 'N/A';
+
+        // Update left panel
+        document.getElementById('haircutsGiven').textContent = totalHaircuts;
+        document.getElementById('totalEarnings').textContent = totalEarnings.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // Days present = how many different days of the week have appointments
+        document.getElementById('daysPresent').textContent = haircutsByDayOfWeek.filter(x=>x>0).length;
+        
+        const commissionPercent = parseInt(document.getElementById('commissionPercent').textContent) || 50;
+        const totalCommission = (totalEarnings * commissionPercent / 100);
+        document.getElementById('totalCommission').textContent = totalCommission.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+        // Update KPIs with dynamic labels
+        const timeLabel = timeRange === 'daily' ? 'Today' : timeRange === 'weekly' ? 'Last 7 Days' : timeRange === 'monthly' ? 'Last 30 Days' : 'All Time';
+        document.querySelector('#kpiTotalHaircuts').parentElement.querySelector('.kpi-label').textContent = `Total Haircuts (${timeLabel})`;
+        document.querySelector('#kpiTotalEarnings').parentElement.querySelector('.kpi-label').textContent = `Total Earnings (${timeLabel})`;
+        
+        document.getElementById('kpiTotalHaircuts').textContent = totalHaircuts;
+        document.getElementById('kpiTotalEarnings').textContent = '₱' + totalEarnings.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        document.getElementById('kpiAvgPerDay').textContent = avgPerDay;
+        document.getElementById('kpiPeakDay').textContent = peakDayText;
+
+        // Update daily breakdown - show aggregated by day of week
+        const list = document.getElementById('dailyBreakdown');
+        list.innerHTML = '';
+        for (let i=0; i<7; i++){
+          const dayName = dayNames[i];
+          const cuts = haircutsByDayOfWeek[i];
+          const earning = earningsByDayOfWeek[i];
+          
+          const li = document.createElement('li');
+          li.style.cssText = 'display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee;';
+          li.innerHTML = '<span style="font-weight: 600;">' + dayName + '</span>' +
+                         '<span style="color: #666;">' + cuts + ' cuts ₱' + earning.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</span>';
+          list.appendChild(li);
+        }
+
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+
+    // Load data on page load
+    fetchCommissionData();
+    
+    // Add event listener for filter change
+    document.getElementById('timeRangeFilter').addEventListener('change', fetchCommissionData);
+  
+document.getElementById('commissionBackBtn').addEventListener('click', function() {
+  var ref = document.referrer || '';
+  // Always include the barber parameter when going back
+  const barberParam = barberUsername ? '?barber=' + barberUsername : '';
+  
+  if (ref.indexOf('barber.html') > -1) {
+    window.location.href = 'barber.html' + barberParam;
+  } else if (history.length > 1) {
+    history.back();
+  } else {
+    window.location.href = 'barber.html' + barberParam;
+  }
+});
+</script>
+</body>
+</html>
+

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub – Schedule Change History</title>
+  <link rel="stylesheet" href="css/approval.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #ffffff; color: #1c1c1c; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #ffffff; color: #1c1c1c; border: 2px solid #e0e0e0; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+
+.status-badge {
+  display: inline-block;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.status-badge.approved {
+  background: #d4edda;
+  color: #155724;
+}
+
+.status-badge.declined {
+  background: #f8d7da;
+  color: #721c24;
+}
+
+.status-badge.pending {
+  background: #fff3cd;
+  color: #856404;
+}
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Schedule Change History</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <div class="main-container">
+    <!-- Back Button -->
+    <div style="margin-bottom: 20px; text-align: right;">
+      <button id="backBtn" style="background: #fff; border: 1px solid #e0e0e0; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #555; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" onmouseover="this.style.background='#f8f9fa'; this.style.borderColor='#3498db'; this.style.color='#3498db';" onmouseout="this.style.background='#fff'; this.style.borderColor='#e0e0e0'; this.style.color='#555';">
+        <span style="font-size: 18px;">←</span> Back
+      </button>
+    </div>
+    <div class="approval-header">
+      <h3>Schedule Change History</h3>
+      <div class="filter-tabs">
+        <button class="tab-btn active" data-filter="all">All</button>
+        <button class="tab-btn" data-filter="schedule">Schedule Changes</button>
+        <button class="tab-btn" data-filter="leave">Leave Requests</button>
+      </div>
+    </div>
+
+    <div class="approval-list" id="approvalList">
+      <!-- History items will be dynamically generated -->
+    </div>
+
+    <div id="emptyState" style="display: none; text-align: center; padding: 60px 20px; background: rgba(255, 255, 255, 0.7); border-radius: 12px; margin: 20px auto; max-width: 500px;">
+      <p style="font-size: 18px; margin: 0; color: #333; font-weight: 600;">No history found</p>
+      <p style="font-size: 14px; margin-top: 8px; color: #666;">Your schedule change and leave requests will appear here</p>
+    </div>
+  </div>
+
+  <script>
+    // Get barber info from URL
+    const urlParams = new URLSearchParams(window.location.search);
+    const barberUsername = urlParams.get('barber') || localStorage.getItem('barberUsername') || localStorage.getItem('userId');
+    
+    const barberNames = {
+      'barber1': 'Jeff',
+      'barber2': 'Dave',
+      'barber3': 'Renz'
+    };
+    const barberDisplayName = barberNames[barberUsername] || 'Jeff';
+
+    // History data from Supabase
+    let historyData = [];
+    let currentFilter = 'all';
+
+    // Fetch schedule changes history from Supabase (copied from approval.html)
+    async function loadHistory() {
+      try {
+        const { data: scheduleChanges, error } = await supabaseClient
+          .from('schedule_changes')
+          .select('*')
+          .eq('barber_name', barberDisplayName)
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          console.error('Error fetching schedule changes:', error);
+          return;
+        }
+
+        // Transform to match existing format (same as approval.html)
+        historyData = scheduleChanges.map(change => {
+          return {
+            id: change.id,
+            type: change.request_type,
+            barber: change.barber_name,
+            requestDate: change.created_at.split('T')[0],
+            status: change.status,
+            details: change.request_type === 'schedule' ? {
+              currentSchedule: change.current_schedule || 'Not specified',
+              requestedSchedule: change.requested_schedule || 'Not specified',
+              reason: change.reason || 'No reason provided'
+            } : {
+              leaveType: change.leave_type || 'Leave',
+              startDate: change.start_date,
+              endDate: change.end_date,
+              reason: change.reason || 'No reason provided'
+            }
+          };
+        });
+
+        renderHistory();
+      } catch (err) {
+        console.error('Unexpected error loading history:', err);
+      }
+    }
+
+    // Render history list (copied from approval.html renderApprovals function)
+    function renderHistory() {
+      const listContainer = document.getElementById('approvalList');
+      const emptyState = document.getElementById('emptyState');
+      
+      // Filter data
+      const filteredData = currentFilter === 'all' 
+        ? historyData 
+        : historyData.filter(item => item.type === currentFilter);
+
+      // Check if empty
+      if (filteredData.length === 0) {
+        listContainer.innerHTML = '';
+        emptyState.style.display = 'block';
+        return;
+      }
+
+      emptyState.style.display = 'none';
+
+      // Generate HTML for each item (same as approval.html)
+      listContainer.innerHTML = filteredData.map(item => createHistoryItem(item)).join('');
+    }
+
+    // Create HTML for a single history item (copied from approval.html createApprovalItem)
+    function createHistoryItem(item) {
+      const isSchedule = item.type === 'schedule';
+      const barberName = item.barber || 'Unknown Barber';
+      
+      return `
+        <div class="approval-item">
+          <div class="approval-content">
+            <div class="approval-header-item">
+              <div class="barber-info">
+                <img src="images/User.png" alt="${barberName}" class="barber-avatar">
+                <div class="barber-details">
+                  <span class="barber-name">Barber: ${barberName}</span>
+                  <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 6px;">
+                    <span class="request-type ${item.type}">${isSchedule ? 'Schedule Change' : 'Leave Request'}</span>
+                    <span class="request-date">Requested: ${formatDate(item.requestDate)}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div class="approval-details">
+              ${isSchedule ? createScheduleDetails(item.details) : createLeaveDetails(item.details)}
+            </div>
+          </div>
+          
+          <div class="approval-actions" style="display: flex; justify-content: flex-end; align-items: center; gap: 10px;">
+            <span class="status-badge ${item.status}">Status: ${item.status.charAt(0).toUpperCase() + item.status.slice(1)}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Create schedule change details HTML (copied from approval.html)
+    function createScheduleDetails(details) {
+      // Helper function to format schedule
+      function formatScheduleDisplay(scheduleData) {
+        if (!scheduleData) return 'Not specified';
+        
+        if (typeof scheduleData === 'string' && scheduleData.startsWith('{')) {
+          try {
+            const schedule = JSON.parse(scheduleData);
+            const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            let formatted = '<div style="display: grid; gap: 6px; margin-top: 8px;">';
+            
+            days.forEach(day => {
+              const dayKey = day.toLowerCase();
+              if (schedule[dayKey] && schedule[dayKey].start && schedule[dayKey].end) {
+                formatted += `<div style="padding: 8px 12px; background: #f8f9fa; border-left: 3px solid #1c1c1c; border-radius: 6px; font-size: 14px;">`;
+                formatted += `<strong style="color: #333;">${day}:</strong> <span style="color: #555;">${schedule[dayKey].start} - ${schedule[dayKey].end}</span>`;
+                formatted += `</div>`;
+              }
+            });
+            
+            formatted += '</div>';
+            return formatted;
+          } catch (e) {
+            return scheduleData;
+          }
+        }
+        
+        return scheduleData;
+      }
+      
+      const formattedCurrentSchedule = formatScheduleDisplay(details.currentSchedule);
+      const formattedRequestedSchedule = formatScheduleDisplay(details.requestedSchedule);
+      
+      return `
+        <div class="schedule-details">
+          <div class="schedule-row" style="display: block; margin-bottom: 15px;">
+            <span class="label" style="display: block; margin-bottom: 8px; font-size: 15px;">Current Schedule:</span>
+            <div class="value">${formattedCurrentSchedule}</div>
+          </div>
+          <div class="schedule-row" style="display: block; margin-bottom: 15px;">
+            <span class="label" style="display: block; margin-bottom: 8px; font-size: 15px;">Requested Schedule:</span>
+            <div class="value" style="border-left: 3px solid #3498db; padding-left: 10px;">${formattedRequestedSchedule}</div>
+          </div>
+          <div class="schedule-row">
+            <span class="label" style="font-size: 15px;">Reason:</span>
+            <span class="value" style="color: #555; font-style: italic;">${details.reason}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Create leave request details HTML (copied from approval.html)
+    function createLeaveDetails(details) {
+      return `
+        <div class="leave-details">
+          <div class="leave-row" style="margin-bottom: 12px;">
+            <span class="label" style="font-size: 15px;">Leave Type:</span>
+            <span class="value" style="font-weight: 500; color: #333;">${details.leaveType}</span>
+          </div>
+          <div class="leave-row" style="margin-bottom: 12px;">
+            <span class="label" style="font-size: 15px;">Duration:</span>
+            <span class="value" style="padding: 6px 12px; background: #fff3cd; border-radius: 6px; display: inline-block; color: #856404; font-weight: 500;">${formatDate(details.startDate)} - ${formatDate(details.endDate)}</span>
+          </div>
+          <div class="leave-row">
+            <span class="label" style="font-size: 15px;">Reason:</span>
+            <span class="value" style="color: #555; font-style: italic;">${details.reason}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // Setup event listeners
+    function setupEventListeners() {
+      // Filter tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          e.target.classList.add('active');
+          currentFilter = e.target.dataset.filter;
+          renderHistory();
+        });
+      });
+
+      // Back button
+      document.getElementById('backBtn').addEventListener('click', () => {
+        const barberParam = barberUsername ? '?barber=' + barberUsername : '';
+        window.location.href = 'barber.html' + barberParam;
+      });
+    }
+
+    // Format date helper
+    function formatDate(dateString) {
+      if (!dateString) return 'N/A';
+      const date = new Date(dateString);
+      return date.toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'short', 
+        day: 'numeric' 
+      });
+    }
+
+    // Initialize when page loads
+    function init() {
+      loadHistory();
+      setupEventListeners();
+    }
+
+    init();
+  
+  function showAlertModal(message, title) {
+    if (!title) title = 'Alert';
+    document.getElementById('alertModalTitle').textContent = title;
+    document.getElementById('alertModalMessage').textContent = message;
+    document.getElementById('alertModal').style.display = 'block';
+  }
+
+  function closeAlertModal() {
+    document.getElementById('alertModal').style.display = 'none';
+  }
+
+  window.addEventListener('click', function(event) {
+    var modal = document.getElementById('alertModal');
+    if (event.target === modal) {
+      closeAlertModal();
+    }
+  });
+  </script>
+
+  <!-- Alert Modal -->
+  <div id="alertModal" class="alert-modal" style="display: none;">
+    <div class="alert-modal-content">
+      <div class="alert-modal-header">
+        <h3 id="alertModalTitle">Alert</h3>
+      </div>
+      <div class="alert-modal-body">
+        <p id="alertModalMessage"></p>
+      </div>
+      <div class="alert-modal-footer">
+        <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

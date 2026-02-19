@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Book Walk-in</title>
+  <link rel="stylesheet" href="css/bookwalkin.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Style for selected barber card */
+    .barber-card.selected {
+      border: 3px solid #3498db !important;
+      box-shadow: 0 0 10px rgba(52, 152, 219, 0.5) !important;
+      transform: scale(1.05);
+    }
+    .barber-card {
+      transition: all 0.2s ease;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+    .barber-card:hover {
+      border-color: #bbb;
+    }
+
+    /* Service Selection Styles */
+    .select-service-btn {
+      width: 100%;
+      padding: 15px 20px;
+      background: #fff;
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 15px;
+      transition: all 0.2s;
+      margin-bottom: 10px;
+    }
+
+    .select-service-btn:hover {
+      border-color: #1c1c1c;
+      background: #f8f9fa;
+    }
+
+    .service-btn-text {
+      color: #666;
+      font-weight: 500;
+    }
+
+    .service-btn-arrow {
+      color: #1c1c1c;
+      font-size: 12px;
+    }
+
+    /* Student ID Upload Box */
+    .student-id-upload-box {
+      padding: 15px;
+      background: #f0f8ff;
+      border: 2px solid #b3d9ff;
+      border-radius: 8px;
+      margin-top: 15px;
+    }
+
+    .student-id-upload-box label {
+      display: block;
+      margin-bottom: 10px;
+      font-weight: 600;
+      color: #333;
+    }
+
+    .image-preview-small {
+      margin-top: 10px;
+      position: relative;
+      display: inline-block;
+    }
+
+    .image-preview-small img {
+      max-width: 200px;
+      max-height: 200px;
+      border-radius: 8px;
+      border: 2px solid #ddd;
+    }
+
+    .remove-image-btn {
+      position: absolute;
+      top: -10px;
+      right: -10px;
+      background: #f44336;
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 30px;
+      height: 30px;
+      cursor: pointer;
+      font-size: 20px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .remove-image-btn:hover {
+      background: #d32f2f;
+    }
+
+    /* Addon checkbox styles */
+    .addon-item.selected {
+      background: #e8f5e9 !important;
+      border-color: #4caf50 !important;
+      box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.2) !important;
+    }
+
+    .addon-item .addon-checkbox-icon::after {
+      content: '';
+    }
+
+    .addon-item.selected .addon-checkbox-icon {
+      background: #4caf50 !important;
+      border-color: #4caf50 !important;
+    }
+  </style>
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #2f80ed; color: #1c1c1c; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #2f80ed; color: #1c1c1c; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #2563c9; }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Book Walk-In Customer</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Flex Container -->
+  <div class="main-flex">
+    <!-- Booking Container -->
+    <div class="booking-container">
+      <div style="text-align: right; margin-bottom: 20px;">
+        <button id="walkinBackBtn" style="background: #000000; border: none; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #fff; transition: all 0.2s;" onmouseover="this.style.background='#333333';" onmouseout="this.style.background='#000000';">
+          Back
+        </button>
+      </div>
+      <form class="booking-form" id="walkinForm">
+        <!-- Hidden date set to today -->
+        <input type="hidden" name="date" id="walkinDate">
+
+        <h3>Select a Barber:</h3>
+        <div class="barber-grid" id="barberGrid">
+          <!-- Barbers will be loaded dynamically -->
+          <p style="text-align: center; color: #666;">Loading barbers...</p>
+        </div>
+
+        <h3>Select Time (today):</h3>
+        <div class="time-select">
+          <select id="walkinHour" name="hour"></select>
+          <select id="walkinMinute" name="minute"></select>
+        </div>
+
+        <input type="hidden" name="barber" id="walkinSelectedBarber">
+
+        <h3>Select Service: *</h3>
+        <button type="button" class="select-service-btn" onclick="openServiceModal()" id="walkinServiceBtn">
+          <span class="service-btn-text" id="walkinServiceBtnText">Select Service</span>
+          <span class="service-btn-arrow">&#9660;</span>
+        </button>
+        <div class="selected-service-display" id="walkinSelectedServiceDisplay" style="display: none; margin-top: 12px; padding: 15px; background: #f0f8ff; border-left: 4px solid #1c1c1c; border-radius: 6px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+            <div>
+              <div style="font-weight: 600; font-size: 15px; color: #333; margin-bottom: 4px;" id="walkinSelectedServiceName"></div>
+              <div style="font-size: 13px; color: #666;" id="walkinSelectedServiceDesc"></div>
+            </div>
+            <div style="text-align: right; display: flex; align-items: center; gap: 8px; justify-content: flex-end;">
+              <div style="font-weight: 700; font-size: 18px; color: #1c1c1c;" id="walkinSelectedServicePrice"></div>
+              <button type="button" onclick="openServiceModal()" style="padding: 0; background: none; border: none; color: #666; cursor: pointer; font-size: 16px;">&#9660;</button>
+            </div>
+          </div>
+        </div>
+        <input type="hidden" id="walkinService" value="">
+        <input type="hidden" id="walkinServicePrice" value="350">
+
+        <!-- Student ID Upload (shown only for Student Haircut) -->
+        <div class="student-id-upload-box" id="walkinStudentIdBox" style="display: none; margin-top: 15px;">
+          <label>Upload Student ID: * <span style="font-size: 13px; color: #666;">(Required for Student Haircut)</span></label>
+          <input type="file" 
+                 id="walkinStudentId" 
+                 accept="image/*"
+                 onchange="previewWalkinStudentId(event)">
+          <div class="image-preview-small" id="walkinStudentIdPreview" style="display: none;">
+            <img id="walkinStudentIdImg" src="" alt="Student ID">
+            <button type="button" class="remove-image-btn" onclick="removeWalkinStudentId()">&times;</button>
+          </div>
+        </div>
+
+        <p id="walkinMessage" class="time-message"></p>
+
+        <button type="submit" class="book-btn" id="walkinBookBtn" disabled>Book Walk-in</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Service Selection Modal -->
+  <div id="serviceModal" class="service-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 9999; overflow-y: auto;">
+    <div class="service-modal-content" style="background: #fff; margin: 40px auto; max-width: 800px; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.3);">
+      <div class="service-modal-header" style="padding: 25px 30px; background: linear-gradient(135deg, #1c1c1c 0%, #333333 100%); border-radius: 12px 12px 0 0; position: relative;">
+        <h2 style="margin: 0; color: #fff; font-size: 24px; font-weight: 700;">Select Service</h2>
+        <button onclick="closeServiceModal()" style="position: absolute; top: 20px; right: 20px; background: none; border: none; color: #fff; font-size: 32px; cursor: pointer; line-height: 1;">&times;</button>
+      </div>
+      <div class="service-modal-body" style="padding: 30px; max-height: 70vh; overflow-y: auto;">
+        
+        <!-- HAIRCUTS Section -->
+        <div class="service-category" style="margin-bottom: 35px;">
+          <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 20px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">Haircuts</h3>
+          <div class="service-grid" style="display: grid; gap: 15px;">
+            <div class="service-item" onclick="selectService('Student Haircut', 300, 'Haircut with student discount')" style="padding: 20px; background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%); border: 2px solid #66bb6a; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%)'; this.style.borderColor='#66bb6a'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Student Haircut</div>
+                  <div style="font-size: 13px; color: #666;">Haircut with student discount</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱300</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Haircut Children (<10)', 350, 'Haircut for children under 10 years old')" style="padding: 20px; background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%); border: 2px solid #ffa726; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%)'; this.style.borderColor='#ffa726'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Haircut Children (&lt;10)</div>
+                  <div style="font-size: 13px; color: #666;">Haircut for children under 10 years old</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱350</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Beard Trim', 250, 'Beard trimming service')" style="padding: 20px; background: linear-gradient(135deg, #f3e5f5 0%, #e1bee7 100%); border: 2px solid #ab47bc; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #f3e5f5 0%, #e1bee7 100%)'; this.style.borderColor='#ab47bc'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Beard Trim</div>
+                  <div style="font-size: 13px; color: #666;">Beard trimming service</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱250</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Beard Shave', 250, 'Clean beard shaving')" style="padding: 20px; background: linear-gradient(135deg, #e0f2f1 0%, #b2dfdb 100%); border: 2px solid #26a69a; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #e0f2f1 0%, #b2dfdb 100%)'; this.style.borderColor='#26a69a'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Beard Shave</div>
+                  <div style="font-size: 13px; color: #666;">Clean beard shaving</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱250</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Braids and Cornrows', 800, 'Braids and cornrows hairstyle')" style="padding: 20px; background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%); border: 2px solid #ec407a; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%)'; this.style.borderColor='#ec407a'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Braids and Cornrows</div>
+                  <div style="font-size: 13px; color: #666;">Braids and cornrows hairstyle</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱800</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PACKAGES Section -->
+        <div class="service-category" style="margin-bottom: 35px;">
+          <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 20px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">Packages</h3>
+          <div class="service-grid" style="display: grid; gap: 15px;">
+            <div class="service-item" onclick="selectService('Good One', 350, 'Haircut + Cold Towel')" style="padding: 20px; background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); border: 2px solid #42a5f5; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%)'; this.style.borderColor='#42a5f5'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Good One</div>
+                  <div style="font-size: 13px; color: #666;">Haircut + Cold Towel</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱350</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Cavite Routine', 450, 'HC, Cold Towel, Shampoo, Groom')" style="padding: 20px; background: linear-gradient(135deg, #e8eaf6 0%, #c5cae9 100%); border: 2px solid #5c6bc0; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #e8eaf6 0%, #c5cae9 100%)'; this.style.borderColor='#5c6bc0'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Cavite Routine</div>
+                  <div style="font-size: 13px; color: #666;">HC, Cold Towel, Shampoo, Groom</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱450</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('I\'m Fly', 550, 'HC, Cold Towel, Shampoo, Groom, Hot Spa')" style="padding: 20px; background: linear-gradient(135deg, #fff9c4 0%, #fff59d 100%); border: 2px solid #ffeb3b; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9c4 0%, #fff59d 100%)'; this.style.borderColor='#ffeb3b'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">I'm Fly</div>
+                  <div style="font-size: 13px; color: #666;">HC, Cold Towel, Shampoo, Groom, Hot Spa</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱550</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Stunner', 799, 'HC, Cold Towel, Shampoo, Groom, Hot Spa, F. Magnesium, Hair Tonic')" style="padding: 20px; background: linear-gradient(135deg, #f1f8e9 0%, #dcedc8 100%); border: 2px solid #9ccc65; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #f1f8e9 0%, #dcedc8 100%)'; this.style.borderColor='#9ccc65'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Stunner</div>
+                  <div style="font-size: 13px; color: #666;">HC, Cold Towel, Shampoo, Groom, Hot Spa, F. Magnesium, Hair Tonic</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱799</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Braids and Cornrows Package', 999, 'Braids/Cornrows, Cold Towel, Shampoo')" style="padding: 20px; background: linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%); border: 2px solid #ec407a; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fce4ec 0%, #f8bbd0 100%)'; this.style.borderColor='#ec407a'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Braids and Cornrows Package</div>
+                  <div style="font-size: 13px; color: #666;">Braids/Cornrows, Cold Towel, Shampoo</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱999</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- VIP PACKAGE Section -->
+        <div class="service-category" style="margin-bottom: 35px;">
+          <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 20px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">VIP Package</h3>
+          <div class="service-grid" style="display: grid; gap: 15px;">
+            <div class="service-item" onclick="selectService('Lavish', 899, 'HC, Cold towel, Shampoo, Groom, F. magnesium, Hair tonic, Scalp Massage')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Lavish</div>
+                  <div style="font-size: 13px; color: #666;">HC, Cold towel, Shampoo, Groom, F. magnesium, Hair tonic, Scalp Massage</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱899</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('Well Kept', 899, 'HC, Cold towel, Shampoo, Groom, Hot Spa, Scalp Massage')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Well Kept</div>
+                  <div style="font-size: 13px; color: #666;">HC, Cold towel, Shampoo, Groom, Hot Spa, Scalp Massage</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱899</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('YOLO', 1100, 'Haircut, Shampoo, Cold Towel, Hair Color')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">YOLO</div>
+                  <div style="font-size: 13px; color: #666;">Haircut, Shampoo, Cold Towel, Hair Color</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱1,100</div>
+              </div>
+            </div>
+            <div class="service-item" onclick="selectService('I\'m Boss', 1499, 'HC, Shampoo, Cold Towel, Facial Scrub, Facial Moisturizer, Black Mask, Hair Tonic, 30mins massage')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+              <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">I'm Boss</div>
+                  <div style="font-size: 13px; color: #666;">HC, Shampoo, Cold Towel, Facial Scrub, Facial Moisturizer, Black Mask, Hair Tonic, 30mins massage</div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱1,499</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Additional Services Section -->
+        <div class="service-category">
+          <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 10px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">Additional Services</h3>
+          <p style="font-size: 14px; color: #666; margin: 0 0 20px 0; font-style: italic;">✨ Add these to any service above</p>
+          <div class="service-grid" style="display: grid; gap: 15px;">
+            <div class="addon-item" data-addon="eyebrow" onclick="toggleAddon('eyebrow', 199)" style="padding: 20px; background: #f0f8ff; border: 2px solid #b3d9ff; border-radius: 10px; cursor: pointer; transition: all 0.3s;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="addon-checkbox-wrapper" style="flex: 1; display: flex; align-items: center; gap: 12px;">
+                  <div class="addon-checkbox-icon" style="width: 24px; height: 24px; border: 2px solid #ccc; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.3s;"></div>
+                  <div>
+                    <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Eyebrow Shaving</div>
+                    <div style="font-size: 13px; color: #666;">Eyebrow shaving service</div>
+                  </div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱199</div>
+              </div>
+            </div>
+            <div class="addon-item" data-addon="hairart" onclick="toggleAddon('hairart', 199)" style="padding: 20px; background: #f0f8ff; border: 2px solid #b3d9ff; border-radius: 10px; cursor: pointer; transition: all 0.3s;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <div class="addon-checkbox-wrapper" style="flex: 1; display: flex; align-items: center; gap: 12px;">
+                  <div class="addon-checkbox-icon" style="width: 24px; height: 24px; border: 2px solid #ccc; border-radius: 4px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: all 0.3s;"></div>
+                  <div>
+                    <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Hair Art</div>
+                    <div style="font-size: 13px; color: #666;">Hair art design <span style="font-style: italic;">(minimum)</span></div>
+                  </div>
+                </div>
+                <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱199</div>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Confirm Selection Button -->
+        <div style="margin-top: 30px; text-align: center; padding-top: 20px; border-top: 2px solid #e0e0e0;">
+          <button onclick="confirmServiceSelection()" style="background: linear-gradient(135deg, #ffffff 0%, #f5f5f5 100%); color: #1c1c1c; border: 2px solid #e0e0e0; padding: 15px 40px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(28,28,28,0.3); transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+            Confirm Selection
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Modal -->
+  <div id="notificationModal" class="modal" style="display: none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>Booking Confirmed!</h2>
+        <span class="close" id="notificationClose">&times;</span>
+      </div>
+      <div class="modal-body">
+        <p id="notificationMessage"></p>
+        <div class="modal-actions">
+          <button class="btn primary" id="notificationOk">OK</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Global variables
+    let bookedTimes = [];
+    let barberSchedules = {};
+    window.barberLeaveDates = {};
+    let allBarbers = [];
+    
+    let selectedAddons = { eyebrow: false, hairart: false };
+    let selectedMainService = null;
+    let selectedServicePrice = 0;
+
+    function openServiceModal() {
+      document.getElementById('serviceModal').style.display = 'block';
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeServiceModal() {
+      document.getElementById('serviceModal').style.display = 'none';
+      document.body.style.overflow = 'auto';
+    }
+
+    function selectService(serviceName, price, description) {
+      selectedMainService = { name: serviceName, price: price, description: description };
+      selectedServicePrice = price;
+      
+      // Don't close modal - allow adding addons
+      console.log('Selected service:', serviceName, price);
+    }
+
+    function toggleAddon(addonType, price) {
+      selectedAddons[addonType] = !selectedAddons[addonType];
+      
+      // Update visual state
+      const addonElement = document.querySelector(`.addon-item[data-addon="${addonType}"]`);
+      const checkbox = addonElement.querySelector('.addon-checkbox-icon');
+      
+      if (selectedAddons[addonType]) {
+        addonElement.style.background = '#e8f5e9';
+        addonElement.style.borderColor = '#4caf50';
+        addonElement.style.boxShadow = '0 0 0 3px rgba(76, 175, 80, 0.2)';
+        checkbox.style.background = '#4caf50';
+        checkbox.style.borderColor = '#4caf50';
+        checkbox.innerHTML = '<span style="color: #fff; font-size: 16px; font-weight: bold;">✓</span>';
+      } else {
+        addonElement.style.background = '#f0f8ff';
+        addonElement.style.borderColor = '#b3d9ff';
+        addonElement.style.boxShadow = 'none';
+        checkbox.style.background = 'transparent';
+        checkbox.style.borderColor = '#ccc';
+        checkbox.innerHTML = '';
+      }
+    }
+
+    function confirmServiceSelection() {
+      if (!selectedMainService) {
+        showAlertModal('Please select a main service', 'Service Required');
+        return;
+      }
+      
+      // Calculate total price
+      let totalPrice = selectedMainService.price;
+      if (selectedAddons.eyebrow) totalPrice += 199;
+      if (selectedAddons.hairart) totalPrice += 199;
+      
+      // Update UI
+      document.getElementById('walkinService').value = selectedMainService.name;
+      document.getElementById('walkinServicePrice').value = totalPrice;
+      document.getElementById('walkinServiceBtnText').textContent = selectedMainService.name;
+      document.getElementById('walkinSelectedServiceName').textContent = selectedMainService.name;
+      document.getElementById('walkinSelectedServiceDesc').textContent = selectedMainService.description;
+      document.getElementById('walkinSelectedServicePrice').textContent = `₱${totalPrice.toLocaleString()}`;
+      document.getElementById('walkinSelectedServiceDisplay').style.display = 'block';
+      
+      // Show/hide student ID upload based on service
+      const studentIdBox = document.getElementById('walkinStudentIdBox');
+      if (selectedMainService.name === 'Student Haircut') {
+        studentIdBox.style.display = 'block';
+        document.getElementById('walkinStudentId').required = true;
+      } else {
+        studentIdBox.style.display = 'none';
+        document.getElementById('walkinStudentId').required = false;
+        document.getElementById('walkinStudentIdPreview').style.display = 'none';
+        document.getElementById('walkinStudentId').value = '';
+      }
+      
+      closeServiceModal();
+      validateReady();
+    }
+
+    function previewWalkinStudentId(event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          document.getElementById('walkinStudentIdImg').src = e.target.result;
+          document.getElementById('walkinStudentIdPreview').style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      } else {
+        document.getElementById('walkinStudentIdPreview').style.display = 'none';
+      }
+      validateReady();
+    }
+
+    function removeWalkinStudentId() {
+      document.getElementById('walkinStudentId').value = '';
+      document.getElementById('walkinStudentIdPreview').style.display = 'none';
+      validateReady();
+    }
+
+    // Load barbers from database
+    async function loadBarbers() {
+      try {
+        const { data: barbers, error } = await supabaseClient
+          .from('barbers')
+          .select('*')
+          .eq('status', 'active')
+          .order('username');
+        
+        const grid = document.getElementById('barberGrid');
+        
+        if (error || !barbers || barbers.length === 0) {
+          console.error('Error loading barbers:', error);
+          grid.innerHTML = '<p style="text-align: center; color: #f44336;">Failed to load barbers.</p>';
+          return;
+        }
+        
+        // Store barber data and parse schedules
+        allBarbers = barbers;
+        barbers.forEach(barber => {
+          try {
+            if (barber.schedule) {
+              if (typeof barber.schedule === 'string') {
+                barberSchedules[barber.name] = JSON.parse(barber.schedule);
+              } else {
+                barberSchedules[barber.name] = barber.schedule;
+              }
+            }
+          } catch (e) {
+            console.error('Error parsing schedule for', barber.name, e);
+          }
+        });
+        console.log('Loaded barber schedules:', barberSchedules);
+        
+        // Clear loading message
+        grid.innerHTML = '';
+        
+        // Create barber cards
+        barbers.forEach(barber => {
+          const card = document.createElement('div');
+          card.className = 'barber-card';
+          card.setAttribute('data-barber', barber.name);
+          
+          const img = document.createElement('img');
+          img.src = barber.profile_image_url || 'images/User.png';
+          img.alt = barber.name;
+          img.className = 'barber-img';
+          img.onerror = function() { this.src = 'images/User.png'; };
+          
+          const p = document.createElement('p');
+          p.textContent = barber.name;
+          
+          card.appendChild(img);
+          card.appendChild(p);
+          grid.appendChild(card);
+        });
+        
+        // Re-initialize barber card click handlers
+        initBarberSelection();
+      } catch (err) {
+        console.error('Unexpected error loading barbers:', err);
+        document.getElementById('barberGrid').innerHTML = '<p style="text-align: center; color: #f44336;">An error occurred.</p>';
+      }
+    }
+    
+    // Initialize barber card selection
+    function initBarberSelection() {
+      document.querySelectorAll('.barber-card').forEach(card => {
+        card.addEventListener('click', () => {
+          document.querySelectorAll('.barber-card').forEach(c => c.classList.remove('selected'));
+          card.classList.add('selected');
+          const barberName = card.getAttribute('data-barber');
+          document.getElementById('walkinSelectedBarber').value = barberName;
+          
+          // Update hours based on barber's schedule
+          populateHoursForBarber(barberName);
+          
+          autoSelectNext(barberName);
+        });
+      });
+    }
+    
+    // Config
+    const OPEN_HOUR = 10;  // 10 AM
+    const CLOSE_HOUR = 21; // 9 PM (last hour label)
+    const SLOT_MINUTES = [0, 30];
+
+    const dateHidden = document.getElementById('walkinDate');
+    const hourSelect = document.getElementById('walkinHour');
+    const minuteSelect = document.getElementById('walkinMinute');
+    const selectedBarberInput = document.getElementById('walkinSelectedBarber');
+    const bookBtn = document.getElementById('walkinBookBtn');
+    const msg = document.getElementById('walkinMessage');
+    
+    // Load barbers on page load
+    loadBarbers();
+
+    // Set date to today
+    const todayStr = new Date().toISOString().split('T')[0];
+    dateHidden.value = todayStr;
+
+    // Function to populate hours based on barber's schedule
+    function populateHoursForBarber(barberName) {
+      hourSelect.innerHTML = '<option value="">Hour</option>';
+      
+      if (!barberName) {
+        // No barber selected, show default hours
+        for (let h = OPEN_HOUR; h <= CLOSE_HOUR; h++) {
+          const opt = document.createElement('option');
+          opt.value = h;
+          opt.textContent = (h < 12 ? h : (h === 12 ? 12 : h - 12)) + (h < 12 ? ' AM' : ' PM');
+          hourSelect.appendChild(opt);
+        }
+        return;
+      }
+      
+      const schedule = barberSchedules[barberName];
+      const today = new Date();
+      const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][today.getDay()];
+      
+      let startHour = OPEN_HOUR;
+      let endHour = CLOSE_HOUR;
+      
+      if (schedule && schedule[dayOfWeek]) {
+        const daySchedule = schedule[dayOfWeek];
+        
+        // Check if barber doesn't work today
+        if (daySchedule === null || daySchedule === false || daySchedule === undefined) {
+          hourSelect.innerHTML = '<option value="">Barber not available today</option>';
+          hourSelect.disabled = true;
+          return;
+        }
+        
+        // If custom schedule with start/end times
+        if (typeof daySchedule === 'object' && daySchedule.start && daySchedule.end) {
+          const startMatch = daySchedule.start.match(/(\d+):(\d+)\s*(AM|PM)/i);
+          if (startMatch) {
+            let hour = parseInt(startMatch[1]);
+            const period = startMatch[3].toUpperCase();
+            if (period === 'PM' && hour !== 12) hour += 12;
+            if (period === 'AM' && hour === 12) hour = 0;
+            startHour = hour;
+          }
+          
+          const endMatch = daySchedule.end.match(/(\d+):(\d+)\s*(AM|PM)/i);
+          if (endMatch) {
+            let hour = parseInt(endMatch[1]);
+            const period = endMatch[3].toUpperCase();
+            if (period === 'PM' && hour !== 12) hour += 12;
+            if (period === 'AM' && hour === 12) hour = 0;
+            endHour = hour;
+          }
+        }
+      }
+      
+      console.log('Barber', barberName, 'works from', startHour, 'to', endHour, 'today');
+      
+      // Populate hours
+      hourSelect.disabled = false;
+      for (let h = startHour; h <= endHour; h++) {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = (h < 12 ? h : (h === 12 ? 12 : h - 12)) + (h < 12 ? ' AM' : ' PM');
+        hourSelect.appendChild(opt);
+      }
+    }
+    
+    // Initial population (will be updated when barber is selected)
+    populateHoursForBarber(null);
+
+    // Restrict minutes when 9PM is selected
+    hourSelect.addEventListener('change', function() {
+      if (this.value == '21') {
+        // 9PM selected - only allow :00
+        minuteSelect.value = '00';
+        Array.from(minuteSelect.options).forEach(opt => {
+          opt.disabled = opt.value === '30';
+        });
+      } else {
+        // Enable all minute options
+        Array.from(minuteSelect.options).forEach(opt => {
+          opt.disabled = false;
+        });
+      }
+    });
+
+    function roundUpToNextSlot(date) {
+      const d = new Date(date);
+      const minutes = d.getMinutes();
+      const remainder = minutes % 30;
+      if (remainder !== 0) d.setMinutes(minutes + (30 - remainder));
+      d.setSeconds(0, 0);
+      return d;
+    }
+
+    async function computeNextAvailable(barber) {
+      const now = new Date();
+      const todayStr = now.toISOString().split('T')[0];
+      
+      // Fetch all appointments for this barber today
+      const { data: appointments, error } = await supabaseClient
+        .from('appointments')
+        .select('appointment_time')
+        .eq('barber_name', barber)
+        .eq('appointment_date', todayStr)
+        .in('status', ['pending', 'confirmed']);
+      
+      if (error) {
+        console.error('Error fetching appointments:', error);
+      }
+      
+      // Create a set of booked time slots
+      const bookedSlots = new Set();
+      if (appointments) {
+        appointments.forEach(apt => {
+          bookedSlots.add(apt.appointment_time.substring(0, 5)); // Format: HH:MM
+        });
+      }
+      
+      let next = roundUpToNextSlot(now);
+      // Ensure within operating hours today
+      const opening = new Date(now);
+      opening.setHours(OPEN_HOUR, 0, 0, 0);
+      const closing = new Date(now);
+      closing.setHours(CLOSE_HOUR, 30, 0, 0);
+      
+      if (next < opening) next = opening;
+      if (next > closing) return null;
+      
+      // Find next available slot that's not booked
+      while (next <= closing) {
+        const timeStr = `${next.getHours().toString().padStart(2, '0')}:${next.getMinutes().toString().padStart(2, '0')}`;
+        if (!bookedSlots.has(timeStr)) {
+          return next;
+        }
+        // Move to next 30-minute slot
+        next = new Date(next.getTime() + 30 * 60 * 1000);
+      }
+      
+      return null; // No available slots
+    }
+
+    function populateMinutesForHour(selectedHour, now) {
+      minuteSelect.innerHTML = '';
+      const isTodayHour = selectedHour === now.getHours();
+      SLOT_MINUTES.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.toString().padStart(2, '0');
+        opt.textContent = ':' + m.toString().padStart(2, '0');
+        // Disable minutes that are in the past for the current hour
+        if (isTodayHour && m < now.getMinutes()) {
+          opt.disabled = true;
+        }
+        minuteSelect.appendChild(opt);
+      });
+    }
+
+    function autoSelectNext(barber) {
+      computeNextAvailable(barber).then(next => {
+        if (!next) {
+          bookBtn.disabled = true;
+          msg.textContent = 'No available slots remaining today for this barber.';
+          msg.style.display = 'block';
+          hourSelect.value = '';
+          minuteSelect.innerHTML = '';
+          return;
+        }
+        msg.style.display = 'none';
+        const h = next.getHours();
+        const m = next.getMinutes();
+        hourSelect.value = String(h);
+        populateMinutesForHour(h, new Date());
+        minuteSelect.value = String(m).padStart(2, '0');
+        // If exact minute disabled due to timing shift, pick the first enabled
+        if (minuteSelect.selectedIndex === -1 || minuteSelect.options[minuteSelect.selectedIndex].disabled) {
+          for (let i = 0; i < minuteSelect.options.length; i++) {
+            if (!minuteSelect.options[i].disabled) { minuteSelect.selectedIndex = i; break; }
+          }
+        }
+        validateReady();
+      });
+    }
+
+    function validateReady() {
+      const hasBarber = !!selectedBarberInput.value;
+      const hasService = !!document.getElementById('walkinService').value;
+      const hour = parseInt(hourSelect.value || '0', 10);
+      const minute = parseInt(minuteSelect.value || '0', 10);
+      const now = new Date();
+      const chosen = new Date();
+      chosen.setHours(hour, minute, 0, 0);
+      const inFuture = chosen >= now;
+      
+      // Check if Student Haircut requires student ID
+      const serviceName = document.getElementById('walkinService').value;
+      const requiresStudentId = serviceName === 'Student Haircut';
+      const hasStudentId = !requiresStudentId || !!document.getElementById('walkinStudentId').files.length;
+      
+      bookBtn.disabled = !(hasBarber && hasService && inFuture && hasStudentId);
+    }
+
+    // Hour/minute changes
+    hourSelect.addEventListener('change', () => {
+      populateMinutesForHour(parseInt(hourSelect.value, 10), new Date());
+      validateReady();
+    });
+    minuteSelect.addEventListener('change', validateReady);
+
+    // Initialize minutes for current hour by default
+    populateMinutesForHour(new Date().getHours(), new Date());
+    validateReady();
+
+    // Form submission handler
+    document.getElementById('walkinForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const submitBtn = document.getElementById('walkinBookBtn');
+      showButtonLoading(submitBtn, 'Booking...');
+      
+      const barber = selectedBarberInput.value;
+      const hour = parseInt(hourSelect.value, 10);
+      const minute = parseInt(minuteSelect.value, 10);
+      const date = dateHidden.value;
+      const serviceName = document.getElementById('walkinService').value;
+      const servicePrice = parseFloat(document.getElementById('walkinServicePrice').value);
+      const isStudentHaircut = serviceName === 'Student Haircut';
+      
+      // Format time for database (24-hour format)
+      const timeStr24 = `${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}:00`;
+      
+      // Check if time slot is already taken
+      const { data: existingAppointments, error: checkError } = await supabaseClient
+        .from('appointments')
+        .select('id')
+        .eq('barber_name', barber)
+        .eq('appointment_date', date)
+        .eq('appointment_time', timeStr24)
+        .in('status', ['pending', 'confirmed']);
+      
+      if (checkError) {
+        console.error('Error checking time slot:', checkError);
+        hideButtonLoading(submitBtn);
+        showAlertModal('Error checking availability. Please try again.');
+        return;
+      }
+      
+      if (existingAppointments && existingAppointments.length > 0) {
+        hideButtonLoading(submitBtn);
+        showAlertModal('This time slot is already booked. Please select another barber or refresh to see the next available slot.');
+        return;
+      }
+      
+      // Format time for display
+      const timeStr = (hour < 12 ? hour : (hour === 12 ? 12 : hour - 12)) + 
+                     ':' + minute.toString().padStart(2, '0') + 
+                     (hour < 12 ? ' AM' : ' PM');
+      
+      // Handle student ID upload if required
+      let studentIdUrl = null;
+      if (isStudentHaircut) {
+        const studentIdFile = document.getElementById('walkinStudentId').files[0];
+        if (studentIdFile) {
+          try {
+            const fileExt = studentIdFile.name.split('.').pop();
+            const fileName = `student-id-${Date.now()}.${fileExt}`;
+            const { data: uploadData, error: uploadError } = await supabaseClient.storage
+              .from('student-ids')
+              .upload(fileName, studentIdFile);
+            
+            if (uploadError) {
+              console.error('Error uploading student ID:', uploadError);
+              hideButtonLoading(submitBtn);
+              showAlertModal('Error uploading student ID. Please try again.');
+              return;
+            }
+            
+            const { data: { publicUrl } } = supabaseClient.storage
+              .from('student-ids')
+              .getPublicUrl(fileName);
+            
+            studentIdUrl = publicUrl;
+          } catch (err) {
+            console.error('Unexpected error uploading student ID:', err);
+            hideButtonLoading(submitBtn);
+            showAlertModal('Error uploading student ID. Please try again.');
+            return;
+          }
+        }
+      }
+      
+      // Save to Supabase
+      try {
+        // Ensure date is in local timezone format (YYYY-MM-DD)
+        const now = new Date();
+        const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        
+        const appointmentData = {
+          customer_name: 'Walk-in Customer',
+          barber_name: barber,
+          appointment_date: todayLocal,
+          appointment_time: timeStr24,
+          price: servicePrice,
+          status: 'confirmed',
+          is_walkin: true,
+          student_discount: isStudentHaircut,
+          service: serviceName
+        };
+        
+        if (studentIdUrl) {
+          appointmentData.student_id_url = studentIdUrl;
+        }
+        
+        const { data, error } = await supabaseClient
+          .from('appointments')
+          .insert([appointmentData]);
+        
+        if (error) {
+          console.error('Error saving appointment:', error);
+          hideButtonLoading(submitBtn);
+          showAlertModal('Error saving appointment. Please try again.');
+          return;
+        }
+        
+        console.log('Appointment saved successfully!');
+        hideButtonLoading(submitBtn);
+        
+        // Show notification
+        const notificationModal = document.getElementById('notificationModal');
+        const notificationMessage = document.getElementById('notificationMessage');
+        notificationMessage.textContent = `Walk-in booking confirmed for ${barber} at ${timeStr} today (${date}). Service: ${serviceName}. Price: ₱${servicePrice.toLocaleString()}`;
+        notificationModal.style.display = 'flex';
+        
+        // Reset form
+        document.querySelectorAll('.barber-card').forEach(c => c.classList.remove('selected'));
+        selectedBarberInput.value = '';
+        hourSelect.value = '';
+        minuteSelect.innerHTML = '';
+        bookBtn.disabled = true;
+        msg.style.display = 'none';
+        document.getElementById('walkinService').value = '';
+        document.getElementById('walkinServicePrice').value = '350';
+        document.getElementById('walkinServiceBtnText').textContent = 'Select Service';
+        document.getElementById('walkinSelectedServiceDisplay').style.display = 'none';
+        document.getElementById('walkinStudentIdBox').style.display = 'none';
+        document.getElementById('walkinStudentIdPreview').style.display = 'none';
+        document.getElementById('walkinStudentId').value = '';
+        selectedAddons = { eyebrow: false, hairart: false };
+        selectedMainService = null;
+        
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        hideButtonLoading(submitBtn);
+        showAlertModal('An unexpected error occurred. Please try again.');
+      }
+    });
+
+    // Notification modal handlers
+    document.getElementById('notificationClose').addEventListener('click', () => {
+      document.getElementById('notificationModal').style.display = 'none';
+    });
+    
+    document.getElementById('notificationOk').addEventListener('click', () => {
+      document.getElementById('notificationModal').style.display = 'none';
+    });
+    
+    window.addEventListener('click', (event) => {
+      const modal = document.getElementById('notificationModal');
+      if (event.target === modal) {
+        modal.style.display = 'none';
+      }
+    });
+
+    // Back button behavior
+    (function(){
+      const backBtn = document.getElementById('walkinBackBtn');
+      const ref = document.referrer || '';
+      let target = '';
+      if (ref.includes('cashier.html')) target = 'cashier.html';
+      if (ref.includes('admin.html')) target = 'admin.html';
+      backBtn.addEventListener('click', () => {
+        if (target) {
+          window.location.href = target;
+        } else if (window.history.length > 1) {
+          window.history.back();
+        } else {
+          window.location.href = 'dashboard.html';
+        }
+      });
+    })();
+  
+function showAlertModal(message, title) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+}
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+});</script>
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+
+
+
+

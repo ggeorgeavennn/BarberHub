@@ -1,0 +1,2634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Manage Appointments</title>
+  <link rel="stylesheet" href="css/manageappointment.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+</head>
+<body>
+  <!-- Top Navbar only -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Manage Appointments</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Back Button Container -->
+  <div style="max-width: 1200px; margin: 0 auto; padding: 20px 20px 0; text-align: right;">
+    <button id="maBackBtn" style="background: #fff; border: 1px solid #e0e0e0; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #555; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" onmouseover="this.style.background='#f8f9fa'; this.style.borderColor='#3498db'; this.style.color='#3498db';" onmouseout="this.style.background='#fff'; this.style.borderColor='#e0e0e0'; this.style.color='#555';">
+      Back
+    </button>
+  </div>
+
+  <div class="container">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn" data-tab="pending">Pending <span class="tab-badge" style="display:none;">0</span></button>
+      <button class="tab-btn active" data-tab="today">Today</button>
+      <button class="tab-btn" data-tab="future">Upcoming</button>
+      <button class="tab-btn" data-tab="changes">Change Requests <span class="tab-badge" style="display:none;">0</span></button>
+      <button class="tab-btn" data-tab="cancellations">Cancellations <span class="tab-badge" style="display:none;">0</span></button>
+      <button class="tab-btn" data-tab="finished">Finished</button>
+    </div>
+
+    <!-- Panels -->
+    <div class="tab-panel" id="panel-pending">
+      <div class="panel-header">
+        <h2>Pending Bookings</h2>
+        <div class="filters">
+          <select id="pendingBarber">
+            <option value="">All Barbers</option>
+            <option>Barber 1</option>
+            <option>Barber 2</option>
+            <option>Barber 3</option>
+          </select>
+          <button onclick="loadAppointments()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+        </div>
+      </div>
+      <div class="list" id="list-pending"></div>
+    </div>
+
+    <div class="tab-panel active" id="panel-today">
+      <div class="panel-header">
+        <h2>Appointments Today</h2>
+        <div class="filters">
+          <select id="todayBarber">
+            <option value="">All Barbers</option>
+            <option>Barber 1</option>
+            <option>Barber 2</option>
+            <option>Barber 3</option>
+          </select>
+          <button onclick="loadAppointments()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+        </div>
+      </div>
+      <div class="list" id="list-today"></div>
+    </div>
+
+    <div class="tab-panel" id="panel-future">
+      <div class="panel-header">
+        <h2>Upcoming Appointments</h2>
+        <div class="filters">
+          <label style="margin-right: 5px;">From:</label>
+          <input type="date" id="futureFrom" style="margin-right: 15px;">
+          <label style="margin-right: 5px;">To:</label>
+          <input type="date" id="futureTo" style="margin-right: 15px;">
+          <select id="futureBarber">
+            <option value="">All Barbers</option>
+            <option>Barber 1</option>
+            <option>Barber 2</option>
+            <option>Barber 3</option>
+          </select>
+          <button onclick="loadAppointments()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+        </div>
+      </div>
+      <div class="list" id="list-future"></div>
+    </div>
+
+    <div class="tab-panel" id="panel-changes">
+      <div class="panel-header">
+        <h2>Schedule Change Requests</h2>
+        <button onclick="loadAppointments()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+      </div>
+      <div class="list" id="list-changes"></div>
+    </div>
+
+    <div class="tab-panel" id="panel-cancellations">
+      <div class="panel-header">
+        <h2>Cancellation Requests</h2>
+        <button onclick="loadAppointments()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+      </div>
+      <div class="list" id="list-cancellations"></div>
+    </div>
+
+    <div class="tab-panel" id="panel-finished">
+      <div class="panel-header">
+        <h2>Finished Appointments</h2>
+        <div class="filters">
+          <select id="finishedBarber">
+            <option value="">All Barbers</option>
+          </select>
+          <button onclick="loadAppointments()" style="padding: 4px; background: transparent; border: none; cursor: pointer; margin-left: 10px;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width: 24px; height: 24px;"></button>
+        </div>
+      </div>
+      <div class="list" id="list-finished"></div>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal" id="modal" style="display:none;">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalTitle">Details</h3>
+        <button class="close-btn" id="modalClose">&times;</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+      <div class="modal-footer" id="modalFooter"></div>
+    </div>
+  </div>
+
+  <script>
+    // State object to hold appointments
+    const state = {
+      pending: [],
+      today: [],
+      future: [],
+      changes: [],
+      cancellations: [],
+      finished: []
+    };
+
+    // Load barbers from database
+    async function loadBarbers() {
+      try {
+        const { data: barbers, error } = await supabaseClient
+          .from('barbers')
+          .select('name')
+          .eq('status', 'active')
+          .order('name');
+
+        if (error) throw error;
+
+        // Update all barber filter dropdowns
+        const barberSelects = ['pendingBarber', 'todayBarber', 'futureBarber', 'finishedBarber'];
+        barberSelects.forEach(selectId => {
+          const select = document.getElementById(selectId);
+          if (select) {
+            // Keep the "All Barbers" option
+            select.innerHTML = '<option value="">All Barbers</option>';
+            barbers.forEach(barber => {
+              const option = document.createElement('option');
+              option.value = barber.name;
+              option.textContent = barber.name;
+              select.appendChild(option);
+            });
+          }
+        });
+      } catch (err) {
+        console.error('Error loading barbers:', err);
+      }
+    }
+
+    // Update notification badges
+    function updateNotificationBadges() {
+      // Pending tab badge
+      const pendingBadge = document.querySelector('[data-tab="pending"] .tab-badge');
+      if (pendingBadge) {
+        pendingBadge.textContent = state.pending.length;
+        pendingBadge.style.display = state.pending.length > 0 ? 'inline-block' : 'none';
+      }
+
+      // Changes tab badge
+      const changesBadge = document.querySelector('[data-tab="changes"] .tab-badge');
+      if (changesBadge) {
+        changesBadge.textContent = state.changes.length;
+        changesBadge.style.display = state.changes.length > 0 ? 'inline-block' : 'none';
+      }
+
+      // Cancellations tab badge
+      const cancelBadge = document.querySelector('[data-tab="cancellations"] .tab-badge');
+      if (cancelBadge) {
+        cancelBadge.textContent = state.cancellations.length;
+        cancelBadge.style.display = state.cancellations.length > 0 ? 'inline-block' : 'none';
+      }
+    }
+
+    // Fetch appointments from Supabase
+    async function loadAppointments() {
+      try {
+        const now = new Date();
+        const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+        // Fetch all appointments
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .order('appointment_date', { ascending: true })
+          .order('appointment_time', { ascending: true });
+
+        if (error) {
+          console.error('Error fetching appointments:', error);
+          return;
+        }
+
+        // Fetch appointment persons for multi-person bookings
+        const { data: appointmentPersons, error: personsError } = await supabaseClient
+          .from('appointment_persons')
+          .select('*')
+          .order('appointment_id')
+          .order('person_order');
+
+        if (personsError) {
+          console.error('Error fetching appointment persons:', personsError);
+        }
+
+        // Create a map of appointment persons by appointment_id
+        const personsMap = {};
+        if (appointmentPersons) {
+          appointmentPersons.forEach(person => {
+            if (!personsMap[person.appointment_id]) {
+              personsMap[person.appointment_id] = [];
+            }
+            personsMap[person.appointment_id].push(person);
+          });
+        }
+
+        // Clear existing state
+        state.pending = [];
+        state.today = [];
+        state.future = [];
+        state.changes = [];
+        state.cancellations = [];
+        state.finished = [];
+
+        // Categorize appointments
+        appointments.forEach(apt => {
+          const aptDate = apt.appointment_date;
+          const timeStr = formatTime(apt.appointment_time);
+          const persons = personsMap[apt.id] || [];
+          const isGroupBooking = apt.is_group_booking || persons.length > 0;
+          
+          const item = {
+            id: apt.id,
+            name: apt.customer_name,
+            email: apt.customer_email,
+            phone: apt.customer_phone || 'N/A',
+            time: timeStr,
+            rawTime: apt.appointment_time, // Keep raw time for database operations
+            date: aptDate,
+            barber: apt.barber_name,
+            service: apt.service,
+            status: apt.status,
+            price: apt.price,
+            is_walkin: apt.is_walkin,
+            is_group_booking: isGroupBooking,
+            total_persons: apt.total_persons || persons.length,
+            persons: persons,
+            student_discount: apt.student_discount,
+            student_id_url: apt.student_id_url,
+            payment_proof: apt.payment_proof,
+            reference_number: apt.reference_number,
+            notes: apt.notes
+          };
+
+          if (apt.status === 'pending') {
+            // Check if it's a reschedule or cancel request
+            if (apt.notes && apt.notes.startsWith('[RESCHEDULE]')) {
+              state.changes.push(item);
+            } else if (apt.notes && apt.notes.startsWith('[CANCEL]')) {
+              state.cancellations.push(item);
+            } else {
+              state.pending.push(item);
+            }
+          } else if (apt.status === 'completed' || apt.status === 'cancelled') {
+            // Exclude leave blocks from finished appointments
+            if (!(apt.notes && apt.notes.includes('[BARBER_LEAVE]'))) {
+              item.result = apt.status === 'completed' ? 'paid' : 'cancelled';
+              state.finished.push(item);
+            }
+          } else if (aptDate === todayStr) {
+            state.today.push(item);
+          } else if (aptDate > todayStr) {
+            state.future.push(item);
+          }
+        });
+
+        renderAll();
+        updateNotificationBadges();
+      } catch (err) {
+        console.error('Unexpected error loading appointments:', err);
+      }
+    }
+
+    // Helper function to format time from database
+    function formatTime(timeStr) {
+      // timeStr format: "HH:MM:SS"
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours);
+      const m = minutes;
+      const period = h >= 12 ? 'PM' : 'AM';
+      const displayHour = h === 0 ? 12 : h > 12 ? h - 12 : h;
+      return `${displayHour}:${m} ${period}`;
+    }
+
+    function addDays(n) {
+      const d = new Date();
+      d.setDate(d.getDate() + n);
+      return d.toISOString().split('T')[0];
+    }
+
+    // Rendering helpers
+    function el(tag, attrs = {}, children = []) {
+      const e = document.createElement(tag);
+      Object.entries(attrs).forEach(([k,v]) => {
+        if (k === 'class') e.className = v;
+        else if (k === 'dataset') Object.assign(e.dataset, v);
+        else if (k.startsWith('on')) e.addEventListener(k.slice(2).toLowerCase(), v);
+        else e.setAttribute(k, v);
+      });
+      children.forEach(c => { if (typeof c === 'string') e.appendChild(document.createTextNode(c)); else e.appendChild(c); });
+      return e;
+    }
+
+    function renderList(containerId, items, type) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+      if (!items.length) {
+        container.appendChild(el('p', { class: 'empty' }, ['No records.']));
+        return;
+      }
+      items.forEach(item => {
+        // Build booking details display
+        let detailsHTML;
+        if (item.is_group_booking && item.persons && item.persons.length > 0) {
+          // Group booking - show details for each person
+          const personDetails = item.persons.map((person, idx) => {
+            const personTime = formatTime(person.appointment_time);
+            let serviceDisplay = person.service;
+            if (person.addons && person.addons.length > 0) {
+              serviceDisplay += ' + ' + person.addons.join(' + ');
+            }
+            return `Person ${idx + 1}: ${personTime} • ${person.barber_name} • ${serviceDisplay}`;
+          }).join('<br>');
+          
+          detailsHTML = `
+            <strong>Date:</strong> ${item.date}<br>
+            <strong>Bookings:</strong><br>
+            ${personDetails}
+          `;
+        } else {
+          // Single booking
+          let serviceDisplay = item.service;
+          if (item.addons && item.addons.length > 0) {
+            serviceDisplay += ' + ' + item.addons.join(' + ');
+          }
+          detailsHTML = `
+            <strong>Date:</strong> ${item.date} • <strong>Time:</strong> ${item.time}<br>
+            <strong>Barber:</strong> ${item.barber}<br>
+            <strong>Service:</strong> ${serviceDisplay}
+          `;
+        }
+        
+        const left = el('div', { class: 'card-left' });
+        left.innerHTML = `
+          <p class="primary">${item.name}</p>
+          <p class="secondary" style="line-height: 1.6;">${detailsHTML}</p>
+        `;
+
+        const right = el('div', { class: 'card-right' });
+
+        if (type === 'pending') {
+          right.appendChild(el('button', { class: 'btn info', onClick: () => openPendingDetails(item) }, ['View Details']));
+          right.appendChild(el('button', { class: 'btn success', onClick: () => verifyBooking(item.id) }, ['Verify Booking']));
+          right.appendChild(el('button', { class: 'btn danger', onClick: () => declineBooking(item.id) }, ['Decline']));
+          right.appendChild(el('button', { class: 'btn', onClick: () => contactCustomer(item), style: 'background: #2196f3; color: white;' }, ['Contact Customer']));
+        } else if (type === 'today') {
+          right.appendChild(el('button', { class: 'btn info', onClick: () => openEditBooking(item) }, ['Edit Booking']));
+          right.appendChild(el('button', { class: 'btn', onClick: () => openRescheduleModal(item), style: 'background: #9c27b0; color: white;' }, ['Reschedule']));
+          right.appendChild(el('button', { class: 'btn success', onClick: () => markPaid(item.id) }, ['Mark Paid']));
+          right.appendChild(el('button', { class: 'btn danger', onClick: () => markNoShow(item.id) }, ['No Show']));
+          right.appendChild(el('button', { class: 'btn', onClick: () => contactCustomer(item), style: 'background: #2196f3; color: white;' }, ['Contact Customer']));
+        } else if (type === 'future') {
+          right.appendChild(el('button', { class: 'btn', onClick: () => openRescheduleModal(item), style: 'background: #9c27b0; color: white;' }, ['Reschedule']));
+          right.appendChild(el('button', { class: 'btn', onClick: () => contactCustomer(item), style: 'background: #2196f3; color: white;' }, ['Contact Customer']));
+        } else if (type === 'changes') {
+          right.appendChild(el('button', { class: 'btn info', onClick: () => openChange(item) }, ['View Reason']));
+          right.appendChild(el('button', { class: 'btn success', onClick: () => acceptChange(item.id) }, ['Accept']));
+          right.appendChild(el('button', { class: 'btn danger', onClick: () => declineChange(item.id) }, ['Decline']));
+          right.appendChild(el('button', { class: 'btn', onClick: () => contactCustomer(item), style: 'background: #2196f3; color: white;' }, ['Contact Customer']));
+        } else if (type === 'cancellations') {
+          right.appendChild(el('button', { class: 'btn info', onClick: () => openCancellation(item) }, ['View Details']));
+          right.appendChild(el('button', { class: 'btn success', onClick: () => acceptCancellation(item.id) }, ['Accept']));
+          right.appendChild(el('button', { class: 'btn danger', onClick: () => declineCancellation(item.id) }, ['Decline']));
+          right.appendChild(el('button', { class: 'btn', onClick: () => contactCustomer(item), style: 'background: #2196f3; color: white;' }, ['Contact Customer']));
+        } else if (type === 'finished') {
+          right.appendChild(el('span', { class: 'badge ' + (item.result === 'paid' ? 'badge-success' : item.result === 'cancelled' ? 'badge-danger' : 'badge-muted') }, [
+            item.result === 'paid' ? 'Paid' : item.result === 'cancelled' ? 'Cancelled' : 'No Show'
+          ]));
+          right.appendChild(el('button', { class: 'btn', onClick: () => contactCustomer(item), style: 'background: #2196f3; color: white;' }, ['Contact Customer']));
+        }
+
+        const card = el('div', { class: 'card' }, [left, right]);
+        container.appendChild(card);
+      });
+    }
+
+    function openDetails(item) {
+      setModal('Appointment Details', `
+        <div class="details">
+          <p><strong>Name:</strong> ${item.name}</p>
+          <p><strong>Date:</strong> ${item.date}</p>
+          <p><strong>Time:</strong> ${item.time}</p>
+          <p><strong>Barber:</strong> ${item.barber}</p>
+        </div>
+      `, [el('button', { class: 'btn', onClick: closeModal }, ['Close'])]);
+    }
+
+    function openPendingDetails(item) {
+      const refLast6 = item.reference_number ? item.reference_number.slice(-6) : 'N/A';
+      const paymentProofImg = item.payment_proof ? 
+        `<div style="margin-top:15px;"><img src="${item.payment_proof}" alt="Payment Proof" style="max-width:100%;max-height:300px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);"></div>` : 
+        '<p style="color:#999;margin-top:10px;">No payment proof uploaded</p>';
+      
+      // Build persons section for group bookings
+      let personsSection = '';
+      if (item.is_group_booking && item.persons && item.persons.length > 0) {
+        personsSection = '<div style="margin-top:20px;padding-top:15px;border-top:1px solid #eee;">';
+        item.persons.forEach((person, index) => {
+          const personTime = formatTime(person.appointment_time);
+          const studentIdImg = person.student_id_url ? 
+            `<div style="margin-top:8px;"><img src="${person.student_id_url}" alt="Student ID" style="max-width:200px;max-height:150px;border-radius:6px;box-shadow:0 1px 4px rgba(0,0,0,0.1);"></div>` : '';
+          
+          personsSection += `
+            <div style="background:#f8f9fa;padding:15px;border-radius:8px;margin-bottom:12px;border:1px solid #e0e0e0;">
+              <h4 style="margin:0 0 10px 0;color:#1c1c1c;font-size:15px;">Person ${index + 1}: ${person.person_name}</h4>
+              <p style="margin:5px 0;font-size:14px;"><strong>Barber:</strong> ${person.barber_name}</p>
+              <p style="margin:5px 0;font-size:14px;"><strong>Date:</strong> ${item.date}</p>
+              <p style="margin:5px 0;font-size:14px;"><strong>Time:</strong> ${personTime}</p>
+              <p style="margin:5px 0;font-size:14px;"><strong>Service:</strong> ${person.service}</p>
+              <p style="margin:5px 0;font-size:14px;"><strong>Price:</strong> ₱${person.price.toFixed(2)} ${person.student_discount ? '<span style="color:green;">(Student Discount)</span>' : ''}</p>
+              ${studentIdImg}
+            </div>
+          `;
+        });
+        personsSection += '</div>';
+      } else {
+        // Show student ID image if uploaded (for single bookings)
+        const studentIdSection = item.student_id_url ? 
+          `<div style="margin-top:20px;padding-top:15px;border-top:1px solid #eee;">
+            <p style="font-weight:600;margin-bottom:10px;color:#1c1c1c;">Student ID ${item.student_discount ? '(₱50 Discount Applied)' : ''}:</p>
+            <div style="margin-top:10px;"><img src="${item.student_id_url}" alt="Student ID" style="max-width:100%;max-height:300px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,0.1);"></div>
+          </div>` : '';
+        personsSection = studentIdSection;
+      }
+      
+      // Only show group booking note if more than 1 person, otherwise show regular notes (but skip if notes contain "Group booking for 1 persons")
+      let notesText = '';
+      if (item.is_group_booking && item.total_persons > 1) {
+        notesText = `Group booking for ${item.total_persons} persons`;
+      } else if (item.notes && !item.notes.includes('Group booking for 1 persons')) {
+        notesText = item.notes;
+      }
+      
+      setModal('Pending Booking Details', `
+        <div class="details" style="max-height:500px;overflow-y:auto;">
+          <p><strong>Customer Name:</strong> ${item.name}</p>
+          <p><strong>Email:</strong> ${item.email || 'N/A'}</p>
+          <p><strong>Phone:</strong> ${item.phone}</p>
+          ${!item.is_group_booking ? `<p><strong>Date:</strong> ${item.date}</p>
+          <p><strong>Time:</strong> ${item.time}</p>
+          <p><strong>Barber:</strong> ${item.barber}</p>` : ''}
+          <p><strong>Price:</strong> ₱${item.price}</p>
+          <p><strong>Reference No. (Last 6 digits):</strong> ${refLast6}</p>
+          ${notesText ? `<p><strong>Notes:</strong> ${notesText}</p>` : ''}
+          <div style="margin-top:20px;padding-top:15px;border-top:1px solid #eee;">
+            <p style="font-weight:600;margin-bottom:10px;">Payment Proof:</p>
+            ${paymentProofImg}
+          </div>
+          ${personsSection}
+        </div>
+      `, [
+        el('button', { class: 'btn success', onClick: () => { verifyBooking(item.id); closeModal(); } }, ['Verify & Confirm']),
+        el('button', { class: 'btn danger', onClick: () => { declineBooking(item.id); closeModal(); } }, ['Decline']),
+        el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+      ]);
+    }
+
+    async function verifyBooking(id) {
+      try {
+        console.log('=== VERIFY BOOKING STARTED ===');
+        console.log('Appointment ID:', id);
+        
+        // First, get the appointment details to check if it's a group booking
+        const { data: appointment, error: fetchError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('id', id)
+          .single();
+
+        if (fetchError) {
+          console.error('Error fetching appointment:', fetchError);
+          setModal('Error', '<p>Failed to fetch booking details.</p>', [
+            el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+          ]);
+          return;
+        }
+
+        console.log('Appointment data:', appointment);
+        console.log('Is group booking?', appointment.is_group_booking);
+
+        // Update appointment status
+        const { error } = await supabaseClient
+          .from('appointments')
+          .update({ status: 'confirmed' })
+          .eq('id', id);
+
+        if (error) {
+          console.error('Error verifying booking:', error);
+          setModal('Error', '<p>Failed to verify booking. Please try again.</p>', [
+            el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+          ]);
+          return;
+        }
+
+        console.log('Appointment status updated to confirmed');
+
+        // Create transactions for the booking
+        if (appointment.is_group_booking) {
+          console.log('Processing GROUP BOOKING transactions...');
+          
+          // For group bookings, get person details and create transactions per barber
+          const { data: persons, error: personsError } = await supabaseClient
+            .from('appointment_persons')
+            .select('*')
+            .eq('appointment_id', id);
+
+          console.log('Persons query error:', personsError);
+          console.log('Persons data for transaction creation:', persons);
+
+          if (personsError) {
+            console.error('ERROR querying appointment_persons:', personsError);
+          }
+
+          if (!personsError && persons && persons.length > 0) {
+            // Aggregate amounts per barber
+            const barberTransactions = {};
+            persons.forEach(person => {
+              console.log(`Processing person: ${person.person_name}, Barber: ${person.barber_name}, Price: ${person.price}`);
+              if (!barberTransactions[person.barber_name]) {
+                barberTransactions[person.barber_name] = 0;
+              }
+              barberTransactions[person.barber_name] += parseFloat(person.price);
+            });
+
+            console.log('Barber transactions to create:', barberTransactions);
+
+            // Create transaction records
+            const transactionRecords = Object.entries(barberTransactions).map(([barberName, amount]) => ({
+              appointment_id: id,
+              barber_name: barberName,
+              amount: amount,
+              transaction_date: appointment.appointment_date,
+              transaction_type: 'income',
+              payment_method: 'gcash',
+              description: `Group booking - ${appointment.customer_name}`
+            }));
+
+            console.log('Transaction records to insert:', transactionRecords);
+
+            const { error: transError } = await supabaseClient
+              .from('transactions')
+              .insert(transactionRecords);
+
+            if (transError) {
+              console.error('Transaction insert error:', transError);
+            } else {
+              console.log('? Transactions created successfully for group booking');
+            }
+          } else {
+            console.warn('? No persons found for group booking! This is a problem.');
+          }
+        } else {
+          console.log('Processing SINGLE BOOKING transaction...');
+          
+          // Single booking - create one transaction
+          const { error: transError } = await supabaseClient
+            .from('transactions')
+            .insert([{
+              appointment_id: id,
+              barber_name: appointment.barber_name,
+              amount: appointment.price,
+              transaction_date: appointment.appointment_date,
+              transaction_type: 'income',
+              payment_method: 'gcash',
+              description: `Booking - ${appointment.customer_name}`
+            }]);
+
+          if (transError) {
+            console.error('Transaction insert error:', transError);
+          } else {
+            console.log('? Transaction created successfully for single booking');
+          }
+        }
+
+        console.log('=== VERIFY BOOKING COMPLETED ===');
+
+        // Reload appointments
+        await loadAppointments();
+        setModal('Success', '<p>Booking verified successfully!</p>', [
+          el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+        ]);
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+
+    async function declineBooking(id) {
+      try {
+        const { error } = await supabaseClient
+          .from('appointments')
+          .update({ 
+            status: 'cancelled',
+            notes: 'Booking declined by admin - payment verification failed'
+          })
+          .eq('id', id);
+
+        if (error) {
+          console.error('Error declining booking:', error);
+          setModal('Error', '<p>Failed to decline booking. Please try again.</p>', [
+            el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+          ]);
+          return;
+        }
+
+        // Reload appointments
+        await loadAppointments();
+        setModal('Success', '<p>Booking declined. Customer will be notified.</p>', [
+          el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+        ]);
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+
+    function openChange(item) {
+      console.log('Opening change request for:', item);
+      
+      // Extract reason from notes (format: [RESCHEDULE] reason text)
+      let reason = 'Not provided';
+      if (item.notes && item.notes.startsWith('[RESCHEDULE]')) {
+        reason = item.notes.replace('[RESCHEDULE]', '').trim();
+      }
+      
+      // Build persons display HTML
+      let personsHTML = '';
+      if (item.is_group_booking && item.persons && item.persons.length > 0) {
+        console.log('Group booking persons:', item.persons);
+        
+        // Check if this is a legacy request (all persons have null notes)
+        const isLegacyRequest = item.persons.every(person => !person.notes || person.notes === null);
+        
+        if (isLegacyRequest) {
+          // Show legacy message
+          personsHTML = `
+            <div style="background: #fff3cd; padding: 15px; border-radius: 8px; border-left: 4px solid #f0ad4e; margin-bottom: 20px;">
+              <p style="margin: 0; color: #856404; font-weight: 600;">⚠️ Legacy Reschedule Request</p>
+              <p style="margin: 5px 0 0 0; color: #856404;">This request was submitted using an older system version. Per-person details are not available. Please contact the customer to resubmit their reschedule request with updated information.</p>
+            </div>
+            <div style="margin-bottom: 20px;">` + item.persons.map((person, index) => {
+              let serviceDisplay = person.service;
+              if (person.addons && person.addons.length > 0) {
+                serviceDisplay += ' + ' + person.addons.join(' + ');
+              }
+              return `
+              <div style="margin-bottom: 15px; padding: 15px; background: #f8f8f8; border-radius: 6px;">
+                <p style="font-weight: 600; margin-bottom: 8px; font-size: 15px;">Person ${index + 1}: ${person.person_name}</p>
+                <p style="margin: 3px 0; color: #555;"><strong>Barber:</strong> ${person.barber_name}</p>
+                <p style="margin: 3px 0; color: #555;"><strong>Service:</strong> ${serviceDisplay}</p>
+                <p style="margin: 3px 0; color: #555;"><strong>Price:</strong> ₱${person.price.toFixed(2)} ${person.student_discount ? '<span style="color:green;">(Student Discount)</span>' : ''}</p>
+              </div>
+            `;
+            }).join('') + `</div>
+            <p style="color: #999; font-style: italic;">Customer needs to resubmit for individual reschedule details.</p>
+          `;
+        } else {
+          // Show normal reschedule details
+          personsHTML = '<div style="margin-bottom: 20px;">' + item.persons.map((person, index) => {
+            console.log(`Person ${index + 1} notes:`, person.notes);
+            
+            // Parse person's reschedule notes
+            let personDate = 'Not specified';
+            let personTime = 'Not specified';
+            let personBarber = person.barber_name;
+            let personReason = 'Not specified';
+            
+            if (person.notes && person.notes.startsWith('[RESCHEDULE]')) {
+              const noteContent = person.notes.replace('[RESCHEDULE]', '').trim();
+              console.log(`Person ${index + 1} note content:`, noteContent);
+              
+              // Parse format: Date: YYYY-MM-DD, Time: HH:MM:SS, Barber: name, Reason: text
+              const dateMatch = noteContent.match(/Date:\s*([^,]+)/);
+              const timeMatch = noteContent.match(/Time:\s*([^,]+)/);
+              const barberMatch = noteContent.match(/Barber:\s*([^,]+)/);
+              const reasonMatch = noteContent.match(/Reason:\s*(.+)/);
+              
+              console.log('Matches:', { dateMatch, timeMatch, barberMatch, reasonMatch });
+              
+              if (dateMatch) personDate = dateMatch[1].trim();
+              if (timeMatch) {
+                // Format time nicely
+                const timeParts = timeMatch[1].trim().split(':');
+                let h = parseInt(timeParts[0]);
+                const m = timeParts[1];
+                const ampm = h >= 12 ? 'PM' : 'AM';
+                h = h === 0 ? 12 : h > 12 ? h - 12 : h;
+                personTime = `${h}:${m} ${ampm}`;
+              }
+              if (barberMatch) personBarber = barberMatch[1].trim();
+              if (reasonMatch) personReason = reasonMatch[1].trim();
+            } else {
+              console.warn(`Person ${index + 1} has no reschedule notes. Notes value:`, person.notes);
+            }
+            
+            return `
+            <div style="margin-bottom: 15px; padding: 15px; background: #f8f8f8; border-radius: 6px; border-left: 4px solid #1c1c1c;">
+              <p style="font-weight: 600; margin-bottom: 8px; font-size: 15px;">Person ${index + 1}: ${person.person_name}</p>
+              <p style="margin: 3px 0; color: #555;"><strong>Barber:</strong> ${personBarber}</p>
+              <p style="margin: 3px 0; color: #555;"><strong>Service:</strong> ${person.service}</p>
+              <p style="margin: 3px 0; color: #555;"><strong>Price:</strong> ₱${person.price.toFixed(2)} ${person.student_discount ? '<span style="color:green;">(Student Discount)</span>' : ''}</p>
+              <div style="margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd;">
+                <p style="margin: 3px 0; color: #1c1c1c;"><strong>New Date:</strong> ${personDate}</p>
+                <p style="margin: 3px 0; color: #1c1c1c;"><strong>New Time:</strong> ${personTime}</p>
+                <p style="margin: 3px 0; color: #1c1c1c;"><strong>Reason:</strong> ${personReason}</p>
+              </div>
+            </div>
+          `;
+          }).join('') + '</div>';
+        }
+      } else {
+        // Single person booking
+        let newDate = item.date;
+        let newTime = item.time;
+        let newBarber = item.barber;
+        let reasonText = reason;
+
+        if (item.notes && item.notes.startsWith('[RESCHEDULE]')) {
+          const noteContent = item.notes.replace('[RESCHEDULE]', '').trim();
+          const dateMatch = noteContent.match(/Date:\s*([^,]+)/);
+          const timeMatch = noteContent.match(/Time:\s*([^,]+)/);
+          const barberMatch = noteContent.match(/Barber:\s*([^,]+)/);
+          const reasonMatch = noteContent.match(/Reason:\s*(.+)/);
+          if (dateMatch) newDate = dateMatch[1].trim();
+          if (timeMatch) newTime = timeMatch[1].trim();
+          if (barberMatch) newBarber = barberMatch[1].trim();
+          if (reasonMatch) reasonText = reasonMatch[1].trim();
+        }
+
+        personsHTML = `
+          <p><strong>Name:</strong> ${item.name}</p>
+          <p style="margin-top: 15px;"><strong>New Date:</strong> ${newDate}</p>
+          <p><strong>New Time:</strong> ${newTime}</p>
+          <p><strong>Barber:</strong> ${newBarber}</p>
+          <p><strong>Reason:</strong> ${reasonText}</p>
+        `;
+      }
+      
+      setModal('Reschedule Request', `
+        <div class="details">
+          ${personsHTML}
+        </div>
+      `, [
+        el('button', { class: 'btn success', onClick: () => { acceptChange(item.id); closeModal(); } }, ['Accept']),
+        el('button', { class: 'btn danger', onClick: () => { declineChange(item.id); closeModal(); } }, ['Decline']),
+        el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+      ]);
+    }
+
+    function openCancellation(item) {
+      // Extract details from notes (format: [CANCEL] Name: xxx, GCash: xxx, Reason: xxx)
+      let details = { name: '', gcash: '', reason: 'Not provided' };
+      if (item.notes && item.notes.startsWith('[CANCEL]')) {
+        const noteContent = item.notes.replace('[CANCEL]', '').trim();
+        const nameMatch = noteContent.match(/Name:\s*([^,]+)/);
+        const gcashMatch = noteContent.match(/GCash:\s*([^,]+)/);
+        const reasonMatch = noteContent.match(/Reason:\s*(.+)/);
+        
+        if (nameMatch) details.name = nameMatch[1].trim();
+        if (gcashMatch) details.gcash = gcashMatch[1].trim();
+        if (reasonMatch) details.reason = reasonMatch[1].trim();
+      }
+      
+      setModal('Cancellation Request', `
+        <div class="details">
+          <p><strong>Customer:</strong> ${item.name}</p>
+          <p><strong>Date/Time:</strong> ${item.date} ◆ ${item.time}</p>
+          <p><strong>Barber:</strong> ${item.barber}</p>
+          <p><strong>Refund Name:</strong> ${details.name}</p>
+          <p><strong>GCash Number:</strong> ${details.gcash}</p>
+          <p><strong>Reason:</strong> ${details.reason}</p>
+        </div>
+      `, [
+        el('button', { class: 'btn success', onClick: () => { acceptCancellation(item.id); closeModal(); } }, ['Accept']),
+        el('button', { class: 'btn danger', onClick: () => { declineCancellation(item.id); closeModal(); } }, ['Decline']),
+        el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+      ]);
+    }
+
+    function markPaid(id) {
+      updateAppointmentStatus(id, 'completed');
+    }
+    
+    function markNoShow(id) {
+      updateAppointmentStatus(id, 'cancelled');
+    }
+
+    async function updateAppointmentStatus(id, newStatus) {
+      try {
+        const { error } = await supabaseClient
+          .from('appointments')
+          .update({ status: newStatus })
+          .eq('id', id);
+
+        if (error) {
+          console.error('Error updating appointment:', error);
+          setModal('Error', '<p>Failed to update appointment. Please try again.</p>', [
+            el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+          ]);
+          return;
+        }
+
+        // Reload appointments
+        await loadAppointments();
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+
+    async function acceptChange(id) {
+      try {
+        const appointment = state.changes.find(x => x.id === id);
+        if (!appointment) return;
+
+        const normalizeTimeString = (timeStr) => {
+          if (!timeStr) return null;
+          const t = String(timeStr).trim();
+          // Accept HH:MM or HH:MM:SS
+          const match = t.match(/^([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/);
+          if (!match) return null;
+          const hh = match[1].padStart(2, '0');
+          const mm = match[2];
+          const ss = (match[3] ?? '00').padStart(2, '0');
+          return `${hh}:${mm}:${ss}`;
+        };
+
+        const parseRescheduleNote = (note) => {
+          if (!note || !note.startsWith('[RESCHEDULE]')) return null;
+          const noteContent = note.replace('[RESCHEDULE]', '').trim();
+          const dateMatch = noteContent.match(/Date:\s*([^,]+)/i);
+          const timeMatch = noteContent.match(/Time:\s*([^,]+)/i);
+          const barberMatch = noteContent.match(/Barber:\s*([^,]+)/i);
+          const newDate = dateMatch ? dateMatch[1].trim() : null;
+          const newTime = timeMatch ? normalizeTimeString(timeMatch[1].trim()) : null;
+          const newBarber = barberMatch ? barberMatch[1].trim() : null;
+          return { newDate, newTime, newBarber, noteContent };
+        };
+
+        if (appointment.is_group_booking && appointment.persons && appointment.persons.length > 0) {
+          // For group bookings, apply each person's reschedule individually
+          let groupNewDate = null;
+          let mainPersonNewTime = null;
+          let mainPersonBarber = null;
+
+          // Ensure stable order if person_order exists
+          const personsSorted = [...appointment.persons].sort((a, b) => {
+            const ao = (a.person_order ?? 0);
+            const bo = (b.person_order ?? 0);
+            return ao - bo;
+          });
+
+          for (const person of personsSorted) {
+            const parsed = parseRescheduleNote(person.notes);
+            if (!parsed) continue;
+
+            const { newDate, newTime, newBarber } = parsed;
+
+            if (newDate && !groupNewDate) groupNewDate = newDate;
+            if ((person.person_order === 1 || mainPersonNewTime === null) && newTime) {
+              mainPersonNewTime = newTime;
+              mainPersonBarber = newBarber ?? (person.barber_name ?? null);
+            }
+
+            if (!newTime) {
+              console.warn('Could not parse new time for person:', person);
+              continue;
+            }
+
+            // Apply the new time/barber to appointment_persons
+            const { error: personError } = await supabaseClient
+              .from('appointment_persons')
+              .update({
+                ...(newBarber ? { barber_name: newBarber } : {}),
+                appointment_time: newTime,
+                notes: 'Reschedule approved'
+              })
+              .eq('id', person.id);
+
+            if (personError) {
+              console.error('Error updating person:', personError);
+            }
+          }
+          
+          // Update main appointment status
+          const { error } = await supabaseClient
+            .from('appointments')
+            .update({ 
+              status: 'confirmed',
+              // Apply group date + main person time to keep appointments table consistent
+              ...(groupNewDate ? { appointment_date: groupNewDate } : {}),
+              ...(mainPersonNewTime ? { appointment_time: mainPersonNewTime } : {}),
+              ...(mainPersonBarber ? { barber_name: mainPersonBarber } : {}),
+              notes: 'Reschedule approved for group booking'
+            })
+            .eq('id', id);
+
+          if (error) {
+            console.error('Error accepting change request:', error);
+            setModal('Error', '<p>Failed to accept change request. Please try again.</p>', [
+              el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+            ]);
+            return;
+          }
+        } else {
+          // Single person booking
+          let cleanNotes = '';
+          let newDate = null;
+          let newTime = null;
+          let newBarber = null;
+          if (appointment.notes && appointment.notes.startsWith('[RESCHEDULE]')) {
+            const parsed = parseRescheduleNote(appointment.notes);
+            cleanNotes = 'Reschedule approved: ' + appointment.notes.replace('[RESCHEDULE]', '').trim();
+            newDate = parsed?.newDate ?? null;
+            newTime = parsed?.newTime ?? null;
+            newBarber = parsed?.newBarber ?? null;
+          }
+
+          const { error } = await supabaseClient
+            .from('appointments')
+            .update({ 
+              status: 'confirmed',
+              ...(newDate ? { appointment_date: newDate } : {}),
+              ...(newTime ? { appointment_time: newTime } : {}),
+              ...(newBarber ? { barber_name: newBarber } : {}),
+              notes: cleanNotes
+            })
+            .eq('id', id);
+
+          if (error) {
+            console.error('Error accepting change request:', error);
+            setModal('Error', '<p>Failed to accept change request. Please try again.</p>', [
+              el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+            ]);
+            return;
+          }
+        }
+
+        // Reload appointments
+        await loadAppointments();
+        setModal('Success', '<p>Reschedule request approved! Customer will be notified.</p>', [
+          el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+        ]);
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+    async function declineChange(id) {
+      try {
+        const appointment = state.changes.find(x => x.id === id);
+        if (!appointment) return;
+
+        // Remove [RESCHEDULE] prefix and add declined note
+        let cleanNotes = 'Reschedule request declined';
+        if (appointment.notes && appointment.notes.startsWith('[RESCHEDULE]')) {
+          const originalReason = appointment.notes.replace('[RESCHEDULE]', '').trim();
+          cleanNotes = `Reschedule declined. Original request: ${originalReason}`;
+        }
+
+        const { error } = await supabaseClient
+          .from('appointments')
+          .update({ 
+            status: 'cancelled',
+            notes: cleanNotes
+          })
+          .eq('id', id);
+
+        if (error) {
+          console.error('Error declining change request:', error);
+          setModal('Error', '<p>Failed to decline change request. Please try again.</p>', [
+            el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+          ]);
+          return;
+        }
+
+        // Reload appointments
+        await loadAppointments();
+        setModal('Success', '<p>Reschedule request declined. Customer will be notified.</p>', [
+          el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+        ]);
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+
+    async function acceptCancellation(id) {
+      try {
+        const appointment = state.cancellations.find(x => x.id === id);
+        if (!appointment) return;
+
+        // Remove [CANCEL] prefix from notes
+        let cleanNotes = 'Cancellation approved';
+        if (appointment.notes && appointment.notes.startsWith('[CANCEL]')) {
+          cleanNotes = 'Cancelled: ' + appointment.notes.replace('[CANCEL]', '').trim();
+        }
+
+        const { error } = await supabaseClient
+          .from('appointments')
+          .update({ 
+            status: 'cancelled',
+            notes: cleanNotes
+          })
+          .eq('id', id);
+
+        if (error) {
+          console.error('Error accepting cancellation:', error);
+          setModal('Error', '<p>Failed to accept cancellation. Please try again.</p>', [
+            el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+          ]);
+          return;
+        }
+
+        // Reload appointments
+        await loadAppointments();
+        setModal('Success', '<p>Cancellation approved! Customer will be notified.</p>', [
+          el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+        ]);
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+    async function declineCancellation(id) {
+      try {
+        const appointment = state.cancellations.find(x => x.id === id);
+        if (!appointment) return;
+
+        // Remove [CANCEL] prefix and add declined note
+        let cleanNotes = 'Cancellation request declined - appointment remains active';
+        if (appointment.notes && appointment.notes.startsWith('[CANCEL]')) {
+          const originalRequest = appointment.notes.replace('[CANCEL]', '').trim();
+          cleanNotes = `Cancellation declined. Original request: ${originalRequest}`;
+        }
+
+        const { error } = await supabaseClient
+          .from('appointments')
+          .update({ 
+            status: 'confirmed',
+            notes: cleanNotes
+          })
+          .eq('id', id);
+
+        if (error) {
+          console.error('Error declining cancellation:', error);
+          setModal('Error', '<p>Failed to decline cancellation. Please try again.</p>', [
+            el('button', { class: 'btn', onClick: closeModal }, ['Close'])
+          ]);
+          return;
+        }
+
+        // Reload appointments
+        await loadAppointments();
+        setModal('Success', '<p>Cancellation request declined. Appointment remains active.</p>', [
+          el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+        ]);
+      } catch (err) {
+        console.error('Unexpected error:', err);
+      }
+    }
+
+    function setModal(title, html, actions = []) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = html;
+      const footer = document.getElementById('modalFooter');
+      footer.innerHTML = '';
+      actions.forEach(a => footer.appendChild(a));
+      document.getElementById('modal').style.display = 'flex';
+    }
+    function closeModal() {
+      document.getElementById('modal').style.display = 'none';
+    }
+
+    // Tabs - ensure they're clickable
+    function setupTabs() {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          console.log('Tab clicked:', btn.dataset.tab);
+          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+          document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+          btn.classList.add('active');
+          const panel = document.getElementById('panel-' + btn.dataset.tab);
+          if (panel) {
+            panel.classList.add('active');
+          }
+        });
+      });
+    }
+    
+    // Call setup after DOM is ready
+    setupTabs();
+    
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+
+    // Filters for today/future/pending - setup event listeners
+    function setupFilterListeners() {
+      document.getElementById('todayBarber').addEventListener('change', renderAll);
+      ['futureFrom','futureTo','futureBarber'].forEach(id => document.getElementById(id).addEventListener('change', renderAll));
+      document.getElementById('pendingBarber').addEventListener('change', renderAll);
+      const finishedBarberSelect = document.getElementById('finishedBarber');
+      if (finishedBarberSelect) {
+        finishedBarberSelect.addEventListener('change', renderAll);
+      }
+    }
+    
+    setupFilterListeners();
+
+    function renderAll() {
+      // Pending filter
+      const pb = document.getElementById('pendingBarber').value;
+      const pendingFiltered = state.pending.filter(a => (!pb || a.barber === pb));
+      renderList('list-pending', pendingFiltered, 'pending');
+
+      // Today filter - use local date
+      const now = new Date();
+      const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const tb = document.getElementById('todayBarber').value;
+      const todayFiltered = state.today.filter(a => (a.date === localToday) && (!tb || a.barber === tb));
+      renderList('list-today', todayFiltered, 'today');
+
+      // Future filter
+      const ff = document.getElementById('futureFrom').value;
+      const ft = document.getElementById('futureTo').value;
+      const fb = document.getElementById('futureBarber').value;
+      const futureFiltered = state.future.filter(a => (!ff || a.date >= ff) && (!ft || a.date <= ft) && (!fb || a.barber === fb));
+      renderList('list-future', futureFiltered, 'future');
+
+      renderList('list-changes', state.changes, 'changes');
+      renderList('list-cancellations', state.cancellations, 'cancellations');
+      
+      // Finished filter
+      const finishedBarber = document.getElementById('finishedBarber').value;
+      const finishedFiltered = state.finished.filter(a => (!finishedBarber || a.barber === finishedBarber));
+      renderList('list-finished', finishedFiltered, 'finished');
+    }
+
+    // Initial load from database
+    loadBarbers();
+    loadAppointments();
+
+    // Edit Booking Function
+    let currentEditingAppointment = null;
+    
+    function openEditBooking(item) {
+      currentEditingAppointment = item;
+      
+      // Parse original price from notes (if edited before) or use current price
+      let originalPrice = item.price;
+      if (item.notes && item.notes.includes('[ORIGINAL_PRICE:')) {
+        const match = item.notes.match(/\[ORIGINAL_PRICE:\s*₱?(\d+(?:\.\d+)?)\]/);
+        if (match) {
+          originalPrice = parseFloat(match[1]);
+        }
+      }
+      const alreadyPaid = originalPrice * 0.5;
+      
+      const serviceOptions = `
+        <option value="">Select Service</option>
+        <optgroup label="HAIRCUTS">
+          <option value="Student Haircut|300">Student Haircut - ₱300</option>
+          <option value="Haircut Children (<10)|350">Haircut Children (&lt;10) - ₱350</option>
+          <option value="Beard Trim|250">Beard Trim - ₱250</option>
+          <option value="Beard Shave|250">Beard Shave - ₱250</option>
+          <option value="Braids and Cornrows|800">Braids and Cornrows - ₱800</option>
+        </optgroup>
+        <optgroup label="PACKAGES">
+          <option value="Good One|350">Good One - ₱350</option>
+          <option value="Cavite Routine|450">Cavite Routine - ₱450</option>
+          <option value="I'm Fly|550">I'm Fly - ₱550</option>
+          <option value="Stunner|799">Stunner - ₱799</option>
+          <option value="Braids and Cornrows Package|999">Braids and Cornrows Package - ₱999</option>
+        </optgroup>
+        <optgroup label="VIP PACKAGE">
+          <option value="Lavish|899">Lavish - ₱899</option>
+          <option value="Well Kept|899">Well Kept - ₱899</option>
+          <option value="YOLO|1100">YOLO - ₱1,100</option>
+          <option value="I'm Boss|1499">I'm Boss - ₱1,499</option>
+        </optgroup>
+      `;
+      
+      let modalBody;
+      
+      if (item.is_group_booking && item.persons && item.persons.length > 0) {
+        // Group booking - show editor for each person
+        const personsEditors = item.persons.map((person, idx) => {
+          const personTime = formatTime(person.appointment_time);
+          let serviceDisplay = person.service;
+          if (person.addons && person.addons.length > 0) {
+            serviceDisplay += ' + ' + person.addons.join(' + ');
+          }
+          return `
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 2px solid #1c1c1c;">
+              <h4 style="margin: 0 0 15px 0; color: #1c1c1c; font-size: 16px;">Person ${idx + 1}: ${person.person_name}</h4>
+              <div style="background: white; padding: 12px; border-radius: 6px; margin-bottom: 15px;">
+                <p style="margin: 5px 0;"><strong>Barber:</strong> ${person.barber_name}</p>
+                <p style="margin: 5px 0;"><strong>Time:</strong> ${personTime}</p>
+                <p style="margin: 5px 0;"><strong>Current Service:</strong> ${serviceDisplay}</p>
+                <p style="margin: 5px 0;"><strong>Current Price:</strong> ₱${person.price.toFixed(2)}</p>
+              </div>
+              
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">Update Service:</label>
+              <select id="editService_${person.id}" class="person-service-select" data-person-id="${person.id}" data-person-index="${idx}" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 15px;">
+                ${serviceOptions}
+              </select>
+              
+              <div style="margin-top: 15px;">
+                <p style="font-weight: 600; margin-bottom: 8px;">Add-ons (Optional):</p>
+                <label style="display: flex; align-items: center; padding: 8px; background: white; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; margin-bottom: 8px;">
+                  <input type="checkbox" class="addon-eyebrow" data-person-id="${person.id}" value="199" style="width: 18px; height: 18px; margin-right: 10px; cursor: pointer;">
+                  <div style="flex: 1;">
+                    <div style="font-weight: 600; font-size: 14px;">Eyebrow Shaving</div>
+                  </div>
+                  <div style="font-weight: 700;">₱199</div>
+                </label>
+                
+                <label style="display: flex; align-items: center; padding: 8px; background: white; border: 1px solid #ddd; border-radius: 6px; cursor: pointer;">
+                  <input type="checkbox" class="addon-hairart" data-person-id="${person.id}" value="199" style="width: 18px; height: 18px; margin-right: 10px; cursor: pointer;">
+                  <div style="flex: 1;">
+                    <div style="font-weight: 600; font-size: 14px;">Hair Art</div>
+                  </div>
+                  <div style="font-weight: 700;">₱199</div>
+                </label>
+              </div>
+              
+              <div style="margin-top: 15px; padding: 10px; background: white; border-radius: 6px; border: 1px solid #ddd;">
+                <div style="display: flex; justify-content: space-between; font-weight: 600;">
+                  <span>New Price for ${person.person_name}:</span>
+                  <span id="personPrice_${person.id}" style="color: #1c1c1c;">₱${person.price.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+        
+        modalBody = `
+          <div class="details" style="max-height:500px;overflow-y:auto;">
+            <div style="background: #e3f2fd; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #2196f3;">
+              <p style="margin: 0; font-weight: 600; color: #1565c0;">📋 Group Booking - Edit Each Person's Service</p>
+              <p style="margin: 5px 0 0 0; font-size: 14px; color: #1976d2;">Customer: ${item.name} | Date: ${item.date}</p>
+            </div>
+            
+            ${personsEditors}
+            
+            <div id="editPriceCalculation" style="margin-top: 20px; padding: 15px; background: #1c1c1c; color: white; border-radius: 8px;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                <span style="font-weight: 600;">New Total Price (All Persons):</span>
+                <span id="editNewTotal" style="font-size: 20px; font-weight: 700;">₱${item.price.toFixed(2)}</span>
+              </div>
+              <div style="border-top: 1px solid rgba(255,255,255,0.3); padding-top: 10px; margin-top: 10px;">
+                <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px;">
+                  <span>Already Paid (Down Payment):</span>
+                  <span id="editAlreadyPaid">₱${alreadyPaid.toFixed(2)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.3);">
+                  <span>Amount Left to Pay:</span>
+                  <span id="editLeftToPay">₱${(item.price - alreadyPaid).toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+            
+            <div id="editWarningMessage" style="display: none; margin-top: 15px; padding: 12px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px; color: #856404;">
+              <strong>⚠️ Price Increase:</strong> Customer will need to pay the additional amount before service.
+            </div>
+            
+            <div id="editRefundMessage" style="display: none; margin-top: 15px; padding: 12px; background: #d1ecf1; border-left: 4px solid #17a2b8; border-radius: 4px; color: #0c5460;">
+              <strong>ℹ️ Price Decrease:</strong> Customer will receive a refund or credit for the difference.
+            </div>
+          </div>
+        `;
+      } else {
+        // Single booking - original editor
+        let itemServiceDisplay = item.service;
+        if (item.addons && item.addons.length > 0) {
+          itemServiceDisplay += ' + ' + item.addons.join(' + ');
+        }
+        modalBody = `
+          <div class="details" style="max-height:500px;overflow-y:auto;">
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e0e0e0;">
+              <h4 style="margin: 0 0 10px 0; color: #1c1c1c; font-size: 16px;">Current Booking Information</h4>
+              <p><strong>Customer:</strong> ${item.name}</p>
+              <p><strong>Date:</strong> ${new Date(item.date).toLocaleDateString()}</p>
+              <p><strong>Time:</strong> ${item.time}</p>
+              <p><strong>Barber:</strong> ${item.barber}</p>
+              <p><strong>Current Service:</strong> ${itemServiceDisplay}</p>
+              <p><strong>Current Price:</strong> ₱${item.price.toFixed(2)}</p>
+            </div>
+            
+            <h4 style="margin: 20px 0 10px 0; color: #1c1c1c; font-size: 16px;">Update Service</h4>
+            <div style="margin-bottom: 20px;">
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">Main Service:</label>
+              <select id="editMainService" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px;">
+                ${serviceOptions}
+              </select>
+            </div>
+            
+            <h4 style="margin: 20px 0 10px 0; color: #1c1c1c; font-size: 16px;">Additional Services (Optional)</h4>
+            <div style="margin-bottom: 15px;">
+              <label style="display: flex; align-items: center; padding: 10px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 6px; cursor: pointer; margin-bottom: 10px;">
+                <input type="checkbox" id="editAddonEyebrow" value="199" style="width: 18px; height: 18px; margin-right: 10px; cursor: pointer;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 600;">Eyebrow Shaving</div>
+                  <div style="font-size: 13px; color: #666;">Eyebrow shaving service</div>
+                </div>
+                <div style="font-weight: 700; font-size: 16px;">₱199</div>
+              </label>
+              
+              <label style="display: flex; align-items: center; padding: 10px; background: #f8f9fa; border: 1px solid #ddd; border-radius: 6px; cursor: pointer;">
+                <input type="checkbox" id="editAddonHairArt" value="199" style="width: 18px; height: 18px; margin-right: 10px; cursor: pointer;">
+                <div style="flex: 1;">
+                  <div style="font-weight: 600;">Hair Art</div>
+                  <div style="font-size: 13px; color: #666;">Hair art design (minimum)</div>
+                </div>
+                <div style="font-weight: 700; font-size: 16px;">₱199</div>
+              </label>
+            </div>
+            
+            <div id="editPriceCalculation" style="margin-top: 20px; padding: 15px; background: #f8f9fa; border-radius: 8px; border: 2px solid #1c1c1c;">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                <span style="font-weight: 600;">New Total Price:</span>
+                <span id="editNewTotal" style="font-size: 20px; font-weight: 700;">₱0.00</span>
+              </div>
+              <div style="border-top: 1px solid #ddd; padding-top: 10px; margin-top: 10px;">
+                <div style="display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 5px;">
+                  <span>Already Paid (Down Payment):</span>
+                  <span id="editAlreadyPaid">₱${alreadyPaid.toFixed(2)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 16px; font-weight: 700; margin-top: 10px; padding-top: 10px; border-top: 1px solid #ddd;">
+                  <span>Amount Left to Pay:</span>
+                  <span id="editLeftToPay">₱0.00</span>
+                </div>
+              </div>
+            </div>
+            
+            <div id="editWarningMessage" style="display: none; margin-top: 15px; padding: 12px; background: #fff3cd; border-left: 4px solid #ffc107; border-radius: 4px; color: #856404;">
+              <strong>⚠️ Price Increase:</strong> Customer will need to pay the additional amount before service.
+            </div>
+            
+            <div id="editRefundMessage" style="display: none; margin-top: 15px; padding: 12px; background: #d1ecf1; border-left: 4px solid #17a2b8; border-radius: 4px; color: #0c5460;">
+              <strong>ℹ️ Price Decrease:</strong> Customer will receive a refund or credit for the difference.
+            </div>
+          </div>
+        `;
+      }
+      
+      setModal('Edit Booking', modalBody, [
+        el('button', { class: 'btn success', onClick: saveEditedBooking }, ['Save Changes']),
+        el('button', { class: 'btn', onClick: closeModal }, ['Cancel'])
+      ]);
+      
+      // Setup event listeners for price calculation
+      setTimeout(() => {
+        if (item.is_group_booking && item.persons && item.persons.length > 0) {
+          // Group booking - setup listeners for each person
+          function calculateGroupPrice() {
+            let totalPrice = 0;
+            
+            item.persons.forEach(person => {
+              const serviceSelect = document.getElementById(`editService_${person.id}`);
+              const eyebrowCheckbox = document.querySelector(`.addon-eyebrow[data-person-id="${person.id}"]`);
+              const hairArtCheckbox = document.querySelector(`.addon-hairart[data-person-id="${person.id}"]`);
+              const personPriceSpan = document.getElementById(`personPrice_${person.id}`);
+              
+              let personPrice = person.price; // Start with current price
+              
+              if (serviceSelect && serviceSelect.value) {
+                const [serviceName, price] = serviceSelect.value.split('|');
+                personPrice = parseFloat(price);
+              }
+              
+              if (eyebrowCheckbox && eyebrowCheckbox.checked) personPrice += 199;
+              if (hairArtCheckbox && hairArtCheckbox.checked) personPrice += 199;
+              
+              if (personPriceSpan) {
+                personPriceSpan.textContent = `₱${personPrice.toFixed(2)}`;
+              }
+              
+              totalPrice += personPrice;
+            });
+            
+            const alreadyPaidText = document.getElementById('editAlreadyPaid').textContent;
+            const alreadyPaid = parseFloat(alreadyPaidText.replace('₱', ''));
+            const leftToPay = totalPrice - alreadyPaid;
+            
+            document.getElementById('editNewTotal').textContent = `₱${totalPrice.toFixed(2)}`;
+            document.getElementById('editLeftToPay').textContent = `₱${leftToPay.toFixed(2)}`;
+            
+            const warningMsg = document.getElementById('editWarningMessage');
+            const refundMsg = document.getElementById('editRefundMessage');
+            
+            if (totalPrice > item.price) {
+              warningMsg.style.display = 'block';
+              refundMsg.style.display = 'none';
+            } else if (totalPrice < item.price) {
+              warningMsg.style.display = 'none';
+              refundMsg.style.display = 'block';
+            } else {
+              warningMsg.style.display = 'none';
+              refundMsg.style.display = 'none';
+            }
+          }
+          
+          // Add listeners to all person editors
+          item.persons.forEach(person => {
+            const serviceSelect = document.getElementById(`editService_${person.id}`);
+            const eyebrowCheckbox = document.querySelector(`.addon-eyebrow[data-person-id="${person.id}"]`);
+            const hairArtCheckbox = document.querySelector(`.addon-hairart[data-person-id="${person.id}"]`);
+            
+            if (serviceSelect) serviceSelect.addEventListener('change', calculateGroupPrice);
+            if (eyebrowCheckbox) eyebrowCheckbox.addEventListener('change', calculateGroupPrice);
+            if (hairArtCheckbox) hairArtCheckbox.addEventListener('change', calculateGroupPrice);
+          });
+        } else {
+          // Single booking - original calculation
+          const mainServiceSelect = document.getElementById('editMainService');
+          const eyebrowCheckbox = document.getElementById('editAddonEyebrow');
+          const hairArtCheckbox = document.getElementById('editAddonHairArt');
+          
+          function calculateEditedPrice() {
+            const mainServiceValue = mainServiceSelect.value;
+            let newTotal = 0;
+            
+            if (mainServiceValue) {
+              const [serviceName, price] = mainServiceValue.split('|');
+              newTotal = parseFloat(price);
+            }
+            
+            if (eyebrowCheckbox.checked) newTotal += 199;
+            if (hairArtCheckbox.checked) newTotal += 199;
+            
+            const alreadyPaidText = document.getElementById('editAlreadyPaid').textContent;
+            const alreadyPaid = parseFloat(alreadyPaidText.replace('₱', ''));
+            const leftToPay = newTotal - alreadyPaid;
+            
+            document.getElementById('editNewTotal').textContent = `₱${newTotal.toFixed(2)}`;
+            document.getElementById('editLeftToPay').textContent = `₱${leftToPay.toFixed(2)}`;
+            
+            const warningMsg = document.getElementById('editWarningMessage');
+            const refundMsg = document.getElementById('editRefundMessage');
+            
+            if (newTotal > item.price) {
+              warningMsg.style.display = 'block';
+              refundMsg.style.display = 'none';
+            } else if (newTotal < item.price) {
+              warningMsg.style.display = 'none';
+              refundMsg.style.display = 'block';
+            } else {
+              warningMsg.style.display = 'none';
+              refundMsg.style.display = 'none';
+            }
+          }
+          
+          mainServiceSelect.addEventListener('change', calculateEditedPrice);
+          eyebrowCheckbox.addEventListener('change', calculateEditedPrice);
+          hairArtCheckbox.addEventListener('change', calculateEditedPrice);
+        }
+      }, 100);
+    }
+    
+    async function saveEditedBooking() {
+      try {
+        if (currentEditingAppointment.is_group_booking && currentEditingAppointment.persons && currentEditingAppointment.persons.length > 0) {
+          // Group booking - update each person
+          let totalNewPrice = 0;
+          const personUpdates = [];
+          
+          for (const person of currentEditingAppointment.persons) {
+            const serviceSelect = document.getElementById(`editService_${person.id}`);
+            const eyebrowCheckbox = document.querySelector(`.addon-eyebrow[data-person-id="${person.id}"]`);
+            const hairArtCheckbox = document.querySelector(`.addon-hairart[data-person-id="${person.id}"]`);
+            
+            // If service was changed
+            if (serviceSelect && serviceSelect.value) {
+              const [serviceName, price] = serviceSelect.value.split('|');
+              let personNewPrice = parseFloat(price);
+              let personServiceDescription = serviceName;
+              
+              if (eyebrowCheckbox && eyebrowCheckbox.checked) {
+                personNewPrice += 199;
+                personServiceDescription += ' + Eyebrow Shaving';
+              }
+              
+              if (hairArtCheckbox && hairArtCheckbox.checked) {
+                personNewPrice += 199;
+                personServiceDescription += ' + Hair Art';
+              }
+              
+              personUpdates.push({
+                id: person.id,
+                service: personServiceDescription,
+                price: personNewPrice
+              });
+              
+              totalNewPrice += personNewPrice;
+            } else {
+              // No change for this person, keep original price
+              totalNewPrice += person.price;
+            }
+          }
+          
+          // Update each person in the database
+          for (const update of personUpdates) {
+            const { error: personError } = await supabaseClient
+              .from('appointment_persons')
+              .update({
+                service: update.service,
+                price: update.price
+              })
+              .eq('id', update.id);
+            
+            if (personError) {
+              console.error('Error updating person:', personError);
+              throw personError;
+            }
+          }
+          
+          // Update main appointment total price and notes
+          let noteToAdd = `[EDITED: Group booking services updated - New total: ₱${totalNewPrice}]`;
+          
+          if (!currentEditingAppointment.notes || !currentEditingAppointment.notes.includes('[ORIGINAL_PRICE:')) {
+            noteToAdd = `[ORIGINAL_PRICE: ₱${currentEditingAppointment.price}]\n${noteToAdd}`;
+          }
+          
+          const updatedNotes = currentEditingAppointment.notes ? 
+            `${currentEditingAppointment.notes}\n${noteToAdd}` : noteToAdd;
+          
+          const { error: mainError } = await supabaseClient
+            .from('appointments')
+            .update({
+              price: totalNewPrice,
+              notes: updatedNotes
+            })
+            .eq('id', currentEditingAppointment.id);
+          
+          if (mainError) throw mainError;
+          
+          setModal('Success', '<div class="details"><p>Group booking updated successfully!</p></div>', [
+            el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+          ]);
+          
+        } else {
+          // Single booking - original logic
+          const mainServiceSelect = document.getElementById('editMainService');
+          const eyebrowCheckbox = document.getElementById('editAddonEyebrow');
+          const hairArtCheckbox = document.getElementById('editAddonHairArt');
+          
+          const mainServiceValue = mainServiceSelect.value;
+          
+          if (!mainServiceValue) {
+            setModal('Error', '<div class="details"><p>Please select a main service</p></div>', [
+              el('button', { class: 'btn', onClick: closeModal }, ['OK'])
+            ]);
+            return;
+          }
+          
+          const [serviceName, price] = mainServiceValue.split('|');
+          let newTotal = parseFloat(price);
+          let serviceDescription = serviceName;
+          
+          if (eyebrowCheckbox.checked) {
+            newTotal += 199;
+            serviceDescription += ' + Eyebrow Shaving';
+          }
+          
+          if (hairArtCheckbox.checked) {
+            newTotal += 199;
+            serviceDescription += ' + Hair Art';
+          }
+          
+          // Build the edit note
+          let noteToAdd = `[EDITED: Service changed to ${serviceDescription} - New price: ₱${newTotal}]`;
+          
+          // If this is the first edit, store the original price
+          if (!currentEditingAppointment.notes || !currentEditingAppointment.notes.includes('[ORIGINAL_PRICE:')) {
+            noteToAdd = `[ORIGINAL_PRICE: ₱${currentEditingAppointment.price}]\n${noteToAdd}`;
+          }
+          
+          const updatedNotes = currentEditingAppointment.notes ? 
+            `${currentEditingAppointment.notes}\n${noteToAdd}` : noteToAdd;
+          
+          // Update appointment in database
+          const { error } = await supabaseClient
+            .from('appointments')
+            .update({
+              service: serviceDescription,
+              price: newTotal,
+              notes: updatedNotes
+            })
+            .eq('id', currentEditingAppointment.id);
+          
+          if (error) throw error;
+          
+          setModal('Success', '<div class="details"><p>Booking updated successfully!</p></div>', [
+            el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+          ]);
+        }
+        
+        loadAppointments();
+      } catch (error) {
+        console.error('Error updating booking:', error);
+        setModal('Error', '<div class="details"><p>Failed to update booking. Please try again.</p></div>', [
+          el('button', { class: 'btn', onClick: closeModal }, ['OK'])
+        ]);
+      }
+    }
+
+    // Reschedule Appointment Function
+    let currentReschedulingAppointment = null;
+    let barberSchedules = {};
+    let availableBarbers = [];
+    let scheduleWarningShown = false;
+    
+    async function openRescheduleModal(item) {
+      currentReschedulingAppointment = item;
+      
+      // Load barbers and their schedules
+      await loadBarbersAndSchedules();
+      
+      let modalBody;
+      
+      if (item.is_group_booking && item.persons && item.persons.length > 0) {
+        // Group booking - show reschedule editor for each person
+        const personsEditors = item.persons.map((person, idx) => {
+          const personTime = formatTime(person.appointment_time);
+          const barberOptions = availableBarbers.map(b => 
+            `<option value="${b.name}" ${b.name === person.barber_name ? 'selected' : ''}>${b.name}</option>`
+          ).join('');
+          let serviceDisplay = person.service;
+          if (person.addons && person.addons.length > 0) {
+            serviceDisplay += ' + ' + person.addons.join(' + ');
+          }
+          
+          return `
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 2px solid #9c27b0;">
+              <h4 style="margin: 0 0 15px 0; color: #1c1c1c; font-size: 16px;">Person ${idx + 1}: ${person.person_name}</h4>
+              
+              <div style="background: white; padding: 12px; border-radius: 6px; margin-bottom: 15px;">
+                <p style="margin: 3px 0; font-size: 14px; color: #666;"><strong>Service:</strong> ${serviceDisplay}</p>
+                <p style="margin: 3px 0; font-size: 14px; color: #666;"><strong>Current:</strong> ${item.date} at ${personTime} with ${person.barber_name}</p>
+              </div>
+              
+              <div style="margin-bottom: 15px;">
+                <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 15px; cursor: pointer;">
+                  <input type="checkbox" class="resched-same-day" data-person-id="${person.id}" style="width: 18px; height: 18px; cursor: pointer;">
+                  <span style="font-weight: 600; font-size: 14px;">Same Day (only change barber)</span>
+                </label>
+              </div>
+              
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">New Barber:</label>
+              <select class="resched-barber" data-person-id="${person.id}" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 15px;">
+                ${barberOptions}
+              </select>
+              
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">New Date:</label>
+              <input type="date" class="resched-date" data-person-id="${person.id}" value="${person.appointment_date || item.date}" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 15px;">
+              
+              <label style="display: block; margin-bottom: 8px; font-weight: 600;">New Time:</label>
+              <select class="resched-time" data-person-id="${person.id}" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 15px;">
+                <option value="">Select a date and barber first</option>
+              </select>
+
+              <div class="resched-conflict" data-person-id="${person.id}" style="display:none; margin-top: -8px; margin-bottom: 12px; padding: 10px; background: #fde2e2; border-radius: 6px; color: #9b1c1c; font-size: 13px;"></div>
+              
+              <div class="resched-loading" data-person-id="${person.id}" style="display: none; margin-top: 10px; padding: 10px; background: #e3f2fd; border-radius: 6px; text-align: center; color: #1976d2;">
+                Loading available times...
+              </div>
+            </div>
+          `;
+        }).join('');
+        
+        modalBody = `
+          <div class="details" style="max-height:500px;overflow-y:auto;">
+            <div style="background: #f3e5f5; padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #9c27b0;">
+              <p style="margin: 0; font-weight: 600; color: #6a1b9a;">📅 Reschedule Group Booking</p>
+              <p style="margin: 5px 0 0 0; font-size: 14px; color: #8e24aa;">Customer: ${item.name}</p>
+            </div>
+
+            <div id="reschedGroupError" style="display:none; margin: -5px 0 18px 0; padding: 12px; background: #fde2e2; border-radius: 8px; color: #9b1c1c; font-size: 14px;"></div>
+
+            <div id="reschedGroupHint" style="margin: -8px 0 18px 0; padding: 12px; background: #f8f9fa; border-radius: 8px; color: #666; font-size: 13px;">
+              Complete all persons’ barber, date, and time to enable “Save Reschedule”.
+            </div>
+            
+            ${personsEditors}
+          </div>
+        `;
+      } else {
+        // Single booking
+        const barberOptions = availableBarbers.map(b => 
+          `<option value="${b.name}" ${b.name === item.barber ? 'selected' : ''}>${b.name}</option>`
+        ).join('');
+        let singleServiceDisplay = item.service;
+        if (item.addons && item.addons.length > 0) {
+          singleServiceDisplay += ' + ' + item.addons.join(' + ');
+        }
+        
+        modalBody = `
+          <div class="details" style="max-height:500px;overflow-y:auto;">
+            <div style="background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid #e0e0e0;">
+              <p style="margin: 3px 0; font-size: 14px;"><strong>Customer:</strong> ${item.name}</p>
+              <p style="margin: 3px 0; font-size: 14px;"><strong>Service:</strong> ${singleServiceDisplay}</p>
+              <p style="margin: 3px 0; font-size: 14px;"><strong>Current:</strong> ${item.date} at ${item.time} with ${item.barber}</p>
+            </div>
+            
+            <div style="margin-bottom: 15px;">
+              <label style="display: flex; align-items: center; gap: 8px; margin-bottom: 15px; cursor: pointer;">
+                <input type="checkbox" id="reschedSameDay" style="width: 18px; height: 18px; cursor: pointer;">
+                <span style="font-weight: 600; font-size: 14px;">Same Day (only change barber)</span>
+              </label>
+            </div>
+            
+            <label style="display: block; margin-bottom: 8px; font-weight: 600;">New Barber:</label>
+            <select id="reschedBarber" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 15px;">
+              ${barberOptions}
+            </select>
+            
+            <label style="display: block; margin-bottom: 8px; font-weight: 600;">New Date:</label>
+            <input type="date" id="reschedDate" value="${item.date}" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 15px;">
+            
+            <label style="display: block; margin-bottom: 8px; font-weight: 600;">New Time:</label>
+            <select id="reschedTime" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 6px; font-size: 15px; margin-bottom: 15px;">
+              <option value="">Select a date and barber first</option>
+            </select>
+            
+            <div id="reschedLoading" style="display: none; margin-top: 10px; padding: 10px; background: #e3f2fd; border-radius: 6px; text-align: center; color: #1976d2;">
+              Loading available times...
+            </div>
+          </div>
+        `;
+      }
+      
+      const reschedSaveBtn = el('button', { id: 'reschedSaveBtn', class: 'btn success', onClick: saveReschedule }, ['Save Reschedule']);
+      if (item.is_group_booking && item.persons && item.persons.length > 0) {
+        reschedSaveBtn.disabled = true;
+      }
+
+      setModal('Reschedule Appointment', modalBody, [
+        reschedSaveBtn,
+        el('button', { class: 'btn', onClick: closeModal }, ['Cancel'])
+      ]);
+      
+      // Setup event listeners
+      setTimeout(() => {
+        if (item.is_group_booking && item.persons && item.persons.length > 0) {
+          // Group booking - setup for each person
+          item.persons.forEach(person => {
+            const sameDayCheckbox = document.querySelector(`.resched-same-day[data-person-id="${person.id}"]`);
+            const barberSelect = document.querySelector(`.resched-barber[data-person-id="${person.id}"]`);
+            const dateInput = document.querySelector(`.resched-date[data-person-id="${person.id}"]`);
+            const timeSelect = document.querySelector(`.resched-time[data-person-id="${person.id}"]`);
+            
+            // Same day checkbox
+            sameDayCheckbox.addEventListener('change', () => {
+              if (sameDayCheckbox.checked) {
+                dateInput.value = item.date;
+                dateInput.disabled = true;
+                loadTimeSlots(person.id, barberSelect.value, item.date);
+              } else {
+                dateInput.disabled = false;
+              }
+
+              validateGroupRescheduleSelections(item);
+            });
+            
+            // Barber change
+            barberSelect.addEventListener('change', () => {
+              const currentDate = dateInput.value;
+              if (currentDate && barberSelect.value) {
+                // Validate the current date is valid for new barber
+                const isValid = validateBarberDate(person.id, barberSelect.value, currentDate);
+                if (isValid) {
+                  loadTimeSlots(person.id, barberSelect.value, currentDate);
+                } else {
+                  dateInput.value = '';
+                  const timeSelect = document.querySelector(`.resched-time[data-person-id="${person.id}"]`);
+                  if (timeSelect) timeSelect.innerHTML = '<option value="">Select a valid date first</option>';
+                }
+              }
+
+              validateGroupRescheduleSelections(item);
+            });
+            
+            // Date change
+            dateInput.addEventListener('change', () => {
+              if (dateInput.value && barberSelect.value) {
+                const isValid = validateBarberDate(person.id, barberSelect.value, dateInput.value);
+                if (isValid) {
+                  loadTimeSlots(person.id, barberSelect.value, dateInput.value);
+                } else {
+                  dateInput.value = '';
+                  const timeSelect = document.querySelector(`.resched-time[data-person-id="${person.id}"]`);
+                  if (timeSelect) timeSelect.innerHTML = '<option value="">Select a valid date first</option>';
+                }
+              }
+
+              validateGroupRescheduleSelections(item);
+            });
+
+            // Time change
+            if (timeSelect) {
+              timeSelect.addEventListener('change', () => {
+                validateGroupRescheduleSelections(item);
+                // Refresh other persons' options to reflect this selection
+                item.persons.forEach(p => {
+                  if (p.id === person.id) return;
+                  const otherBarber = document.querySelector(`.resched-barber[data-person-id="${p.id}"]`)?.value;
+                  const otherDate = document.querySelector(`.resched-date[data-person-id="${p.id}"]`)?.value;
+                  if (otherBarber && otherDate) {
+                    loadTimeSlots(p.id, otherBarber, otherDate);
+                  }
+                });
+              });
+            }
+            
+            // Set min date
+            const today = new Date();
+            dateInput.min = today.toISOString().split('T')[0];
+            
+            // Load initial time slots for current barber and date
+            const initialDate = person.appointment_date || item.date;
+            if (person.barber_name && initialDate) {
+              loadTimeSlots(person.id, person.barber_name, initialDate);
+            }
+          });
+
+          validateGroupRescheduleSelections(item);
+        } else {
+          // Single booking
+          const sameDayCheckbox = document.getElementById('reschedSameDay');
+          const barberSelect = document.getElementById('reschedBarber');
+          const dateInput = document.getElementById('reschedDate');
+          const timeSelect = document.getElementById('reschedTime');
+          
+          // Same day checkbox
+          sameDayCheckbox.addEventListener('change', () => {
+            if (sameDayCheckbox.checked) {
+              dateInput.value = item.date;
+              dateInput.disabled = true;
+              loadTimeSlots(null, barberSelect.value, item.date);
+            } else {
+              dateInput.disabled = false;
+            }
+          });
+          
+          // Barber change
+          barberSelect.addEventListener('change', () => {
+            const currentDate = dateInput.value;
+            if (currentDate && barberSelect.value) {
+              // Validate the current date is valid for new barber
+              const isValid = validateBarberDate(null, barberSelect.value, currentDate);
+              if (isValid) {
+                loadTimeSlots(null, barberSelect.value, currentDate);
+              } else {
+                dateInput.value = '';
+                document.getElementById('reschedTime').innerHTML = '<option value="">Select a valid date first</option>';
+              }
+            }
+          });
+          
+          // Date change
+          dateInput.addEventListener('change', () => {
+            if (dateInput.value && barberSelect.value) {
+              const isValid = validateBarberDate(null, barberSelect.value, dateInput.value);
+              if (isValid) {
+                loadTimeSlots(null, barberSelect.value, dateInput.value);
+              } else {
+                dateInput.value = '';
+                document.getElementById('reschedTime').innerHTML = '<option value="">Select a valid date first</option>';
+              }
+            }
+          });
+          
+          // Set min date
+          const today = new Date();
+          dateInput.min = today.toISOString().split('T')[0];
+          
+          // Load initial time slots for current barber and date
+          if (item.barber && item.date) {
+            loadTimeSlots(null, item.barber, item.date);
+          }
+        }
+      }, 100);
+    }
+
+    function setReschedGroupError(message) {
+      const el = document.getElementById('reschedGroupError');
+      if (!el) return;
+      el.textContent = message;
+      el.style.display = 'block';
+    }
+
+    function clearReschedGroupError() {
+      const el = document.getElementById('reschedGroupError');
+      if (!el) return;
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+
+    function setPersonReschedConflict(personId, message) {
+      const el = document.querySelector(`.resched-conflict[data-person-id="${personId}"]`);
+      if (!el) return;
+      el.textContent = message;
+      el.style.display = 'block';
+    }
+
+    function clearPersonReschedConflict(personId) {
+      const el = document.querySelector(`.resched-conflict[data-person-id="${personId}"]`);
+      if (!el) return;
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+
+    function getGroupRescheduleSelections(item) {
+      return (item.persons || []).map((person, idx) => {
+        const barber = document.querySelector(`.resched-barber[data-person-id="${person.id}"]`)?.value || '';
+        const date = document.querySelector(`.resched-date[data-person-id="${person.id}"]`)?.value || '';
+        const time = document.querySelector(`.resched-time[data-person-id="${person.id}"]`)?.value || '';
+        return {
+          personId: person.id,
+          personIndex: idx,
+          personName: person.person_name,
+          barber,
+          date,
+          time
+        };
+      });
+    }
+
+    function updateRescheduleSaveButtonState(item) {
+      const btn = document.getElementById('reschedSaveBtn');
+      if (!btn) return;
+
+      const hint = document.getElementById('reschedGroupHint');
+      const setHintVisible = (visible) => {
+        if (!hint) return;
+        hint.style.display = visible ? 'block' : 'none';
+      };
+
+      if (!(item?.is_group_booking && item?.persons?.length)) {
+        btn.disabled = false;
+        setHintVisible(false);
+        return;
+      }
+
+      const selections = getGroupRescheduleSelections(item);
+      const allFilled = selections.length > 0 && selections.every(s => s.barber && s.date && s.time);
+      if (!allFilled) {
+        btn.disabled = true;
+        setHintVisible(true);
+        return;
+      }
+
+      const dates = Array.from(new Set(selections.map(s => s.date)));
+      if (dates.length !== 1) {
+        btn.disabled = true;
+        setHintVisible(true);
+        return;
+      }
+
+      const now = new Date();
+      for (const s of selections) {
+        const dt = new Date(s.date + 'T' + s.time);
+        if (!isNaN(dt.getTime()) && dt <= now) {
+          btn.disabled = true;
+          setHintVisible(true);
+          return;
+        }
+      }
+
+      for (let i = 0; i < selections.length; i++) {
+        for (let j = i + 1; j < selections.length; j++) {
+          const a = selections[i];
+          const b = selections[j];
+          if (a.barber === b.barber && a.date === b.date && a.time === b.time) {
+            btn.disabled = true;
+            setHintVisible(true);
+            return;
+          }
+        }
+      }
+
+      btn.disabled = false;
+      setHintVisible(false);
+    }
+
+    function validateGroupRescheduleSelections(item) {
+      if (!item?.is_group_booking || !item?.persons?.length) return true;
+
+      clearReschedGroupError();
+      item.persons.forEach(p => clearPersonReschedConflict(p.id));
+
+      const selections = getGroupRescheduleSelections(item);
+      const filled = selections.filter(s => s.barber && s.date && s.time);
+      updateRescheduleSaveButtonState(item);
+      if (filled.length === 0) return true;
+
+      // Enforce one shared date (appointment_persons has no date column)
+      const dates = Array.from(new Set(filled.map(s => s.date)));
+      if (dates.length > 1) {
+        setReschedGroupError('All persons must use the same date for a group booking. Please choose one date for everyone.');
+        updateRescheduleSaveButtonState(item);
+        return false;
+      }
+
+      // Prevent past time selection
+      const now = new Date();
+      for (const s of filled) {
+        const dt = new Date(s.date + 'T' + s.time);
+        if (!isNaN(dt.getTime()) && dt <= now) {
+          setPersonReschedConflict(s.personId, `The selected time (${formatTime(s.time)}) has already passed. Please pick a future time.`);
+          setReschedGroupError('One or more selected times are in the past.');
+          updateRescheduleSaveButtonState(item);
+          return false;
+        }
+      }
+
+      // Check for conflicts within this booking: same barber + same date + same time
+      let hasConflicts = false;
+      for (let i = 0; i < filled.length; i++) {
+        for (let j = i + 1; j < filled.length; j++) {
+          const a = filled[i];
+          const b = filled[j];
+          if (a.barber === b.barber && a.date === b.date && a.time === b.time) {
+            const msgA = `⚠️ Conflicting selection with Person ${b.personIndex + 1}. Same barber and time.`;
+            const msgB = `⚠️ Conflicting selection with Person ${a.personIndex + 1}. Same barber and time.`;
+            setPersonReschedConflict(a.personId, msgA);
+            setPersonReschedConflict(b.personId, msgB);
+            hasConflicts = true;
+          }
+        }
+      }
+
+      if (hasConflicts) {
+        setReschedGroupError('Scheduling conflict detected: two persons selected the same barber and time. Please choose different time slots.');
+        updateRescheduleSaveButtonState(item);
+        return false;
+      }
+
+      updateRescheduleSaveButtonState(item);
+      return true;
+    }
+    
+    async function loadBarbersAndSchedules() {
+      try {
+        console.log('Loading barbers and schedules...');
+        
+        // Load all active barbers
+        const { data: barbers, error: barbersError } = await supabaseClient
+          .from('barbers')
+          .select('*')
+          .eq('status', 'active')
+          .order('name');
+        
+        if (barbersError) {
+          console.error('Error loading barbers:', barbersError);
+          throw barbersError;
+        }
+        
+        availableBarbers = barbers || [];
+        console.log('Loaded barbers:', availableBarbers);
+        
+        // Try to load barber schedules - table might not exist yet
+        const { data: schedules, error: schedulesError } = await supabaseClient
+          .from('barber_schedules')
+          .select('*');
+        
+        if (schedulesError) {
+          console.error('Error loading schedules:', schedulesError);
+          console.warn('barber_schedules table may not exist. Creating default schedules for barbers...');
+          
+          // Create default schedule for all barbers (Mon-Sat, 9 AM - 6 PM)
+          barberSchedules = {};
+          const defaultDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          
+          availableBarbers.forEach(barber => {
+            barberSchedules[barber.name] = defaultDays.map(day => ({
+              barber_name: barber.name,
+              day_of_week: day,
+              start_time: '09:00:00',
+              end_time: '18:00:00'
+            }));
+          });
+          
+          console.log('Using default schedules:', barberSchedules);
+          
+          // Only show warning modal once per session
+          if (!scheduleWarningShown) {
+            scheduleWarningShown = true;
+            console.warn('⚠️ barber_schedules table not found. Using default Mon-Sat 9AM-6PM schedule.');
+          }
+          
+          return;
+        }
+        
+        console.log('Loaded schedules from DB:', schedules);
+        
+        // Organize schedules by barber
+        barberSchedules = {};
+        if (schedules && schedules.length > 0) {
+          schedules.forEach(schedule => {
+            if (!barberSchedules[schedule.barber_name]) {
+              barberSchedules[schedule.barber_name] = [];
+            }
+            barberSchedules[schedule.barber_name].push(schedule);
+          });
+        } else {
+          // No schedules in database, use defaults
+          console.warn('No schedules found in database. Using defaults...');
+          const defaultDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          
+          availableBarbers.forEach(barber => {
+            barberSchedules[barber.name] = defaultDays.map(day => ({
+              barber_name: barber.name,
+              day_of_week: day,
+              start_time: '09:00:00',
+              end_time: '18:00:00'
+            }));
+          });
+        }
+        
+        console.log('Organized barber schedules:', barberSchedules);
+      } catch (err) {
+        console.error('Error loading barbers and schedules:', err);
+        
+        // Fallback to default schedules
+        if (availableBarbers.length > 0) {
+          barberSchedules = {};
+          const defaultDays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          
+          availableBarbers.forEach(barber => {
+            barberSchedules[barber.name] = defaultDays.map(day => ({
+              barber_name: barber.name,
+              day_of_week: day,
+              start_time: '09:00:00',
+              end_time: '18:00:00'
+            }));
+          });
+          
+          console.log('Using fallback default schedules:', barberSchedules);
+        }
+      }
+    }
+    
+    function validateBarberDate(personId, barberName, dateValue) {
+      if (!dateValue) return false;
+      
+      // Get barber's working days
+      const schedules = barberSchedules[barberName] || [];
+      const workingDays = schedules.map(s => s.day_of_week);
+      
+      console.log('Validating date:', {barberName, dateValue, workingDays, allSchedules: barberSchedules});
+      
+      if (workingDays.length === 0) {
+        setModal('Schedule Not Found', `
+          <div class="details">
+            <p style="margin-bottom: 15px;">No schedule found for ${barberName}.</p>
+            <p style="color: #666;">Please contact an administrator to set up this barber's schedule.</p>
+          </div>
+        `, [
+          el('button', { class: 'btn', onClick: closeModal }, ['OK'])
+        ]);
+        return false;
+      }
+      
+      const selectedDate = new Date(dateValue + 'T00:00:00');
+      const dayOfWeek = selectedDate.getDay(); // 0=Sunday, 1=Monday, etc.
+      
+      // Convert to day name
+      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const selectedDay = dayNames[dayOfWeek];
+      
+      if (!workingDays.includes(selectedDay)) {
+        setModal('Invalid Date', `
+          <div class="details">
+            <p style="margin-bottom: 15px;">${barberName} doesn't work on ${selectedDay}s.</p>
+            <p style="color: #666;">This barber works on: <strong>${workingDays.join(', ')}</strong></p>
+          </div>
+        `, [
+          el('button', { class: 'btn', onClick: closeModal }, ['OK'])
+        ]);
+        return false;
+      }
+      
+      return true;
+    }
+    
+    async function loadTimeSlots(personId, barberName, date) {
+      const timeSelect = personId ? 
+        document.querySelector(`.resched-time[data-person-id="${personId}"]`) : 
+        document.getElementById('reschedTime');
+      const loadingDiv = personId ? 
+        document.querySelector(`.resched-loading[data-person-id="${personId}"]`) : 
+        document.getElementById('reschedLoading');
+      
+      console.log('Loading time slots:', {personId, barberName, date});
+      
+      if (!timeSelect) {
+        console.error('Time select element not found!', {personId});
+        return;
+      }
+      
+      if (!barberName || !date) {
+        console.warn('Missing barberName or date', {barberName, date});
+        timeSelect.innerHTML = '<option value="">Select barber and date</option>';
+        return;
+      }
+      
+      // Show loading
+      if (loadingDiv) loadingDiv.style.display = 'block';
+      timeSelect.innerHTML = '<option value="">Loading...</option>';
+      
+      try {
+        // Get day of week
+        const selectedDate = new Date(date + 'T00:00:00');
+        const dayOfWeek = selectedDate.getDay();
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        const selectedDay = dayNames[dayOfWeek];
+        
+        // Get barber's schedule for this day
+        const schedules = barberSchedules[barberName] || [];
+        const daySchedule = schedules.find(s => s.day_of_week === selectedDay);
+        
+        console.log('Schedule lookup:', {
+          selectedDay,
+          barberSchedules: barberSchedules[barberName],
+          daySchedule
+        });
+        
+        if (!daySchedule) {
+          console.warn('No schedule found for this day');
+          timeSelect.innerHTML = '<option value="">Barber not available on this day</option>';
+          if (loadingDiv) loadingDiv.style.display = 'none';
+          return;
+        }
+        
+        // Get existing appointments for this barber on this date (single bookings / main appointment rows)
+        const { data: existingAppts, error: apptError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('barber_name', barberName)
+          .eq('appointment_date', date);
+        
+        if (apptError) {
+          console.error('Error loading appointments:', apptError);
+          timeSelect.innerHTML = '<option value="">Error checking availability</option>';
+          if (loadingDiv) loadingDiv.style.display = 'none';
+          return;
+        }
+        
+        console.log('Existing appointments for time slot check:', existingAppts);
+        
+        // Build booked times set (excluding current appointment being rescheduled and cancelled appointments)
+        const bookedTimes = new Set();
+        if (existingAppts && existingAppts.length > 0) {
+          existingAppts.forEach(apt => {
+            // Don't mark cancelled appointments or the current appointment as booked
+            if (apt.status !== 'cancelled' && apt.id !== currentReschedulingAppointment?.id) {
+              bookedTimes.add(apt.appointment_time);
+            }
+          });
+        }
+
+        // Also include group-booking person slots for this barber on this date.
+        // appointment_persons doesn't store date, so we map by appointments on that date.
+        const { data: apptsOnDate, error: apptsOnDateError } = await supabaseClient
+          .from('appointments')
+          .select('id,status')
+          .eq('appointment_date', date);
+
+        if (apptsOnDateError) {
+          console.error('Error loading appointments by date:', apptsOnDateError);
+        } else {
+          const validApptIds = (apptsOnDate || [])
+            .filter(a => a.status !== 'cancelled' && a.id !== currentReschedulingAppointment?.id)
+            .map(a => a.id);
+
+          if (validApptIds.length > 0) {
+            const { data: personSlots, error: personSlotsError } = await supabaseClient
+              .from('appointment_persons')
+              .select('appointment_time, appointment_id')
+              .eq('barber_name', barberName)
+              .in('appointment_id', validApptIds);
+
+            if (personSlotsError) {
+              console.error('Error loading appointment_persons slots:', personSlotsError);
+            } else {
+              (personSlots || []).forEach(p => {
+                if (p?.appointment_time) bookedTimes.add(p.appointment_time);
+              });
+            }
+          }
+        }
+        
+        console.log('Booked times (excluding cancelled):', Array.from(bookedTimes));
+        
+        // Generate time slots (every 30 minutes, only :00 and :30)
+        const startTime = daySchedule.start_time; // e.g., "09:00:00"
+        const endTime = daySchedule.end_time;     // e.g., "18:00:00"
+        
+        const [startHour, startMin] = startTime.split(':').map(Number);
+        const [endHour, endMin] = endTime.split(':').map(Number);
+        
+        const slots = [];
+        let currentHour = startHour;
+        let currentMin = startMin;
+        
+        while (currentHour < endHour || (currentHour === endHour && currentMin < endMin)) {
+          // Only add :00 and :30 slots
+          if (currentMin === 0 || currentMin === 30) {
+            const timeStr = `${String(currentHour).padStart(2, '0')}:${String(currentMin).padStart(2, '0')}:00`;
+            const displayTime = formatTime(timeStr);
+            const isBooked = bookedTimes.has(timeStr);
+            
+            slots.push({
+              value: timeStr,
+              display: displayTime,
+              disabled: isBooked
+            });
+          }
+          
+          // Increment by 30 minutes
+          currentMin += 30;
+          if (currentMin >= 60) {
+            currentMin = 0;
+            currentHour++;
+          }
+        }
+        
+        console.log('Generated slots:', {
+          totalSlots: slots.length,
+          bookedCount: Array.from(bookedTimes).length,
+          slots: slots
+        });
+        
+        // Populate select
+        if (slots.length === 0) {
+          timeSelect.innerHTML = '<option value="">No available time slots</option>';
+        } else {
+          timeSelect.innerHTML = '<option value="">Select time</option>' + 
+            slots.map(slot => 
+              `<option value="${slot.value}" ${slot.disabled ? 'disabled' : ''}>${slot.display}${slot.disabled ? ' (Booked)' : ''}</option>`
+            ).join('');
+        }
+
+        // Prevent duplicate selection inside the current group-reschedule modal
+        if (personId && currentReschedulingAppointment?.is_group_booking && currentReschedulingAppointment?.persons?.length) {
+          const otherSelectedTimes = new Set();
+          currentReschedulingAppointment.persons.forEach(p => {
+            if (p.id === personId) return;
+            const otherBarber = document.querySelector(`.resched-barber[data-person-id="${p.id}"]`)?.value;
+            const otherDate = document.querySelector(`.resched-date[data-person-id="${p.id}"]`)?.value;
+            const otherTime = document.querySelector(`.resched-time[data-person-id="${p.id}"]`)?.value;
+            if (otherBarber && otherDate && otherTime && otherBarber === barberName && otherDate === date) {
+              otherSelectedTimes.add(otherTime);
+            }
+          });
+
+          if (otherSelectedTimes.size > 0) {
+            Array.from(timeSelect.options).forEach(opt => {
+              if (!opt.value) return;
+              if (otherSelectedTimes.has(opt.value) && opt.value !== timeSelect.value) {
+                opt.disabled = true;
+                if (!opt.textContent.includes('(Selected)')) {
+                  opt.textContent = opt.textContent.replace(' (Booked)', '') + ' (Selected)';
+                }
+              }
+            });
+          }
+        }
+        
+      } catch (err) {
+        console.error('Error loading time slots:', err);
+        timeSelect.innerHTML = '<option value="">Error loading times</option>';
+      } finally {
+        if (loadingDiv) loadingDiv.style.display = 'none';
+      }
+    }
+    
+    async function saveReschedule() {
+      const saveBtn = document.getElementById('reschedSaveBtn');
+      
+      if (saveBtn) {
+        showButtonLoading(saveBtn, 'Saving...');
+      }
+      
+      try {
+        const item = currentReschedulingAppointment;
+        
+        if (item.is_group_booking && item.persons && item.persons.length > 0) {
+          // Group booking - update each person
+          let mainAppointmentDate = null;
+
+          // Validate conflicts similar to customer.html / reschedule.html
+          const isValidGroup = validateGroupRescheduleSelections(item);
+          if (!isValidGroup) {
+            if (saveBtn) hideButtonLoading(saveBtn);
+            return;
+          }
+          
+          for (const person of item.persons) {
+            const barberSelect = document.querySelector(`.resched-barber[data-person-id="${person.id}"]`);
+            const dateInput = document.querySelector(`.resched-date[data-person-id="${person.id}"]`);
+            const timeSelect = document.querySelector(`.resched-time[data-person-id="${person.id}"]`);
+            
+            const newBarber = barberSelect.value;
+            const newDate = dateInput.value;
+            const newTime = timeSelect.value;
+            
+            if (!newBarber || !newDate || !newTime) {
+              setReschedGroupError('Please fill in all fields for all persons.');
+              clearPersonReschedConflict(person.id);
+              setPersonReschedConflict(person.id, 'Missing barber, date, or time.');
+              if (saveBtn) hideButtonLoading(saveBtn);
+              return;
+            }
+            
+            // Store the date from first person to update main appointment
+            if (!mainAppointmentDate) mainAppointmentDate = newDate;
+            
+            // Update appointment_persons (only barber and time, NOT date)
+            const { error: personError } = await supabaseClient
+              .from('appointment_persons')
+              .update({
+                barber_name: newBarber,
+                appointment_time: newTime
+              })
+              .eq('id', person.id);
+            
+            if (personError) {
+              console.error('Error updating person:', personError);
+              throw personError;
+            }
+          }
+          
+          // Update main appointment with date and notes
+          const noteToAdd = `[ADMIN_RESCHEDULE: ${new Date().toLocaleString()}]`;
+          const updatedNotes = item.notes ? `${item.notes}\n${noteToAdd}` : noteToAdd;
+          
+          const { error: mainError } = await supabaseClient
+            .from('appointments')
+            .update({
+              appointment_date: mainAppointmentDate,
+              notes: updatedNotes
+            })
+            .eq('id', item.id);
+          
+          if (mainError) {
+            console.error('Error updating main appointment:', mainError);
+            throw mainError;
+          }
+          
+        } else {
+          // Single booking
+          const barberSelect = document.getElementById('reschedBarber');
+          const dateInput = document.getElementById('reschedDate');
+          const timeSelect = document.getElementById('reschedTime');
+          
+          const newBarber = barberSelect.value;
+          const newDate = dateInput.value;
+          const newTime = timeSelect.value;
+          
+          console.log('Saving reschedule:', { newBarber, newDate, newTime, appointmentId: item.id });
+          
+          if (!newBarber || !newDate || !newTime) {
+            setModal('Error', '<div class="details"><p>Please fill in all fields</p></div>', [
+              el('button', { class: 'btn', onClick: closeModal }, ['OK'])
+            ]);
+            return;
+          }
+          
+          // Update appointment
+          const noteToAdd = `[ADMIN_RESCHEDULE: From ${item.date} ${item.time} with ${item.barber} to ${newDate} ${formatTime(newTime)} with ${newBarber}]`;
+          const updatedNotes = item.notes ? `${item.notes}\n${noteToAdd}` : noteToAdd;
+          
+          console.log('Update data:', { barber_name: newBarber, appointment_date: newDate, appointment_time: newTime });
+          
+          const { data, error } = await supabaseClient
+            .from('appointments')
+            .update({
+              barber_name: newBarber,
+              appointment_date: newDate,
+              appointment_time: newTime,
+              notes: updatedNotes
+            })
+            .eq('id', item.id)
+            .select();
+          
+          if (error) {
+            console.error('Update error details:', error);
+            throw error;
+          }
+          
+          console.log('Update successful:', data);
+        }
+        
+        setModal('Success', '<div class="details"><p>Appointment rescheduled successfully!</p></div>', [
+          el('button', { class: 'btn success', onClick: closeModal }, ['OK'])
+        ]);
+        
+        if (saveBtn) hideButtonLoading(saveBtn);
+        
+        loadAppointments();
+        
+      } catch (error) {
+        console.error('Error rescheduling appointment:', error);
+        console.error('Error details:', JSON.stringify(error, null, 2));
+        
+        if (saveBtn) hideButtonLoading(saveBtn);
+        
+        let errorMessage = 'Failed to reschedule. Please try again.';
+        if (error.message) {
+          errorMessage += '<br><small style="color: #666;">' + error.message + '</small>';
+        }
+        
+        setModal('Error', `<div class="details"><p>${errorMessage}</p></div>`, [
+          el('button', { class: 'btn', onClick: closeModal }, ['OK'])
+        ]);
+      }
+    }
+
+    // Contact Customer Function
+    function contactCustomer(item) {
+      // Build appointment details message with clean formatting
+      let appointmentDetails = `Appointment Details\n`;
+      appointmentDetails += `━━━━━━━━━━━━━━━━\n`;
+      appointmentDetails += `${item.name} • ${item.date}\n`;
+      
+      if (item.is_group_booking && item.persons && item.persons.length > 0) {
+        appointmentDetails += `Group Booking (${item.total_persons} persons)\n\n`;
+        item.persons.forEach((person, idx) => {
+          const personTime = formatTime(person.appointment_time);
+          let serviceDisplay = person.service;
+          if (person.addons && person.addons.length > 0) {
+            serviceDisplay += ' + ' + person.addons.join(' + ');
+          }
+          appointmentDetails += `${idx + 1}. ${person.person_name}\n`;
+          appointmentDetails += `${personTime} • ${person.barber_name}\n`;
+          appointmentDetails += `${serviceDisplay} - ₱${person.price.toFixed(2)}\n`;
+          if (idx < item.persons.length - 1) appointmentDetails += `\n`;
+        });
+      } else {
+        let serviceDisplay = item.service;
+        if (item.addons && item.addons.length > 0) {
+          serviceDisplay += ' + ' + item.addons.join(' + ');
+        }
+        appointmentDetails += `${item.time} • ${item.barber}\n`;
+        appointmentDetails += `${serviceDisplay} - ₱${item.price.toFixed(2)}`;
+      }
+      
+      if (item.reference_number) {
+        appointmentDetails += `\n━━━━━━━━━━━━━━━━\nRef: #${item.reference_number.slice(-6)}`;
+      }
+      
+      // Store the chat data in sessionStorage
+      const chatData = {
+        customerEmail: item.email,
+        customerName: item.name,
+        appointmentId: item.id,
+        message: appointmentDetails,
+        autoOpen: true,
+        timestamp: Date.now()
+      };
+      
+      sessionStorage.setItem('pendingChatMessage', JSON.stringify(chatData));
+      
+      // Navigate to admin.html
+      window.location.href = 'admin.html?openChat=true';
+    }
+
+    // Back button behavior
+    (function(){
+      const btn = document.getElementById('maBackBtn');
+      const ref = document.referrer || '';
+      let target = '';
+      if (ref.includes('cashier.html')) target = 'cashier.html';
+      if (ref.includes('admin.html')) target = 'admin.html';
+      btn.addEventListener('click', () => {
+        if (target) { window.location.href = target; }
+        else if (history.length > 1) { history.back(); }
+        else { window.location.href = 'cashier.html'; }
+      });
+    })();
+  </script>
+</body>
+</html>
+
+
+
+

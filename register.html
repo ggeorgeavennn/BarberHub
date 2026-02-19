@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub - Register</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+  <style>
+    body {
+      background-image: url('images/regLogo.png');
+      background-size: cover;
+      background-position: center;
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 100vh;
+      padding: 20px;
+      position: relative;
+    }
+    
+    .logo-text-container {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+    
+    .logo-text-container img {
+      max-width: 80%;
+      height: auto;
+    }
+    
+    .container {
+      margin-right: 5%;
+      max-width: 450px;
+      background-color: rgba(255, 255, 255, 0.85);
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+    }
+  </style>
+</head>
+<body>
+  <div class="logo-text-container">
+    <img src="images/regText.png" alt="Spruce Barbershop">
+  </div>
+  <div class="container">
+    <h1>Sign Up</h1>
+    <form id="registerForm" action="index.html" method="post">
+      <label>First Name</label>
+      <input type="text" id="regFirstName" name="firstname" required>
+
+      <label>Middle Name <span style="color: #999; font-weight: normal;">(Optional)</span></label>
+      <input type="text" id="regMiddleName" name="middlename" placeholder="e.g., Marie">
+
+      <label>Last Name</label>
+      <input type="text" id="regLastName" name="lastname" required>
+
+      <label>Suffix <span style="color: #999; font-weight: normal;">(Optional)</span></label>
+      <input type="text" id="regSuffix" name="suffix" maxlength="10" placeholder="e.g., Jr., Sr., III">
+
+      <label>Email Address</label>
+      <input type="email" id="regEmail" name="email" required>
+
+      <label>Phone Number</label>
+      <input type="tel" id="regPhone" name="phone" inputmode="numeric" pattern="\d{11}" maxlength="11" placeholder="09123456789" required>
+      <p class="input-hint" id="phoneHint" style="display:none;color:#d93025;font-size:12px;">Phone number must be exactly 11 digits.</p>
+
+      <label>Password</label>
+      <input type="password" id="regPassword" name="password" required>
+      <div id="passwordRequirements" style="font-size: 12px; margin-top: 5px; display: none;">
+        <p style="margin: 2px 0; color: #666;"><span id="req-length" style="color: #d93025;">✗</span> At least 8 characters</p>
+        <p style="margin: 2px 0; color: #666;"><span id="req-uppercase" style="color: #d93025;">✗</span> One uppercase letter (A-Z)</p>
+        <p style="margin: 2px 0; color: #666;"><span id="req-lowercase" style="color: #d93025;">✗</span> One lowercase letter (a-z)</p>
+        <p style="margin: 2px 0; color: #666;"><span id="req-number" style="color: #d93025;">✗</span> One number (0-9)</p>
+        <p style="margin: 2px 0; color: #666;"><span id="req-symbol" style="color: #d93025;">✗</span> One symbol (!@#$%^&*)</p>
+      </div>
+
+      <label>Confirm Password</label>
+      <input type="password" id="regConfirmPassword" name="confirm_password" required>
+      <p class="input-hint" id="passwordMismatchHint" style="display:none;color:#d93025;font-size:12px;"></p>
+
+      <label>One-Time Passcode (6 digits)</label>
+      <div class="otp-row">
+        <input
+          type="text"
+          id="regOtp"
+          inputmode="numeric"
+          pattern="\d{6}"
+          maxlength="6"
+          placeholder="Enter 6-digit code"
+          required
+          disabled>
+        <button type="button" id="regSendOtpBtn" disabled>Send</button>
+      </div>
+
+      <div style="margin: 20px 0; display: flex; align-items: center; gap: 10px;">
+        <input type="checkbox" id="confirmInfoCheckbox" style="cursor: pointer; width: 18px; height: 18px; flex-shrink: 0;">
+        <label for="confirmInfoCheckbox" style="cursor: pointer; user-select: none; line-height: 1.4;">
+          I confirm that all the information I have provided is correct and accurate.
+        </label>
+      </div>
+
+      <button type="submit" id="regSubmitBtn" disabled>Submit</button>
+      <p>Already have an account? <a href="index.html" style="color: #2f80ed;">Login here</a></p>
+    </form>
+  </div>
+  <script>
+    // ============================================
+    // OTP TOGGLE - Set to false to disable OTP for testing
+    // ============================================ 
+    const ENABLE_OTP = false; // Change to true to enable OTP
+    // ============================================
+
+    (function() {
+      const email = document.getElementById('regEmail');
+      const phone = document.getElementById('regPhone');
+      const phoneHint = document.getElementById('phoneHint');
+      const otpInput = document.getElementById('regOtp');
+      const sendBtn = document.getElementById('regSendOtpBtn');
+      const submitBtn = document.getElementById('regSubmitBtn');
+      const form = document.getElementById('registerForm');
+      const confirmCheckbox = document.getElementById('confirmInfoCheckbox');
+
+      let otpSent = true;
+      let countdownInterval = null;
+      let remaining = 0;
+
+      function isSixDigits(value) { return /^\d{6}$/.test(value); }
+      function canEnableSend() { return email.value.trim().length > 0; }
+      
+      function validatePassword(password) {
+        return {
+          length: password.length >= 8,
+          uppercase: /[A-Z]/.test(password),
+          lowercase: /[a-z]/.test(password),
+          number: /\d/.test(password),
+          symbol: /[!@#$%^&*(),.?":{}|<>]/.test(password)
+        };
+      }
+      
+      function isPasswordValid(password) {
+        const checks = validatePassword(password);
+        return checks.length && checks.uppercase && checks.lowercase && checks.number && checks.symbol;
+      }
+      
+      function updatePasswordRequirements() {
+        const password = document.getElementById('regPassword').value;
+        const reqDiv = document.getElementById('passwordRequirements');
+        
+        if (password.length > 0) {
+          reqDiv.style.display = 'block';
+          const checks = validatePassword(password);
+          
+          document.getElementById('req-length').textContent = checks.length ? '✓' : '✗';
+          document.getElementById('req-length').style.color = checks.length ? '#0f9d58' : '#d93025';
+          
+          document.getElementById('req-uppercase').textContent = checks.uppercase ? '✓' : '✗';
+          document.getElementById('req-uppercase').style.color = checks.uppercase ? '#0f9d58' : '#d93025';
+          
+          document.getElementById('req-lowercase').textContent = checks.lowercase ? '✓' : '✗';
+          document.getElementById('req-lowercase').style.color = checks.lowercase ? '#0f9d58' : '#d93025';
+          
+          document.getElementById('req-number').textContent = checks.number ? '✓' : '✗';
+          document.getElementById('req-number').style.color = checks.number ? '#0f9d58' : '#d93025';
+          
+          document.getElementById('req-symbol').textContent = checks.symbol ? '✓' : '✗';
+          document.getElementById('req-symbol').style.color = checks.symbol ? '#0f9d58' : '#d93025';
+        } else {
+          reqDiv.style.display = 'none';
+        }
+      }
+      
+      function passwordsMatch() {
+        const p1 = document.getElementById('regPassword').value;
+        const p2 = document.getElementById('regConfirmPassword').value;
+        return p1.length > 0 && p2.length > 0 && p1 === p2 && isPasswordValid(p1);
+      }
+      function updateSubmitState() {
+        const phoneValid = /^\d{11}$/.test(phone.value.trim());
+        const p1 = document.getElementById('regPassword').value;
+        const p2 = document.getElementById('regConfirmPassword').value;
+        const passwordValid = isPasswordValid(p1);
+        const passwordsDoMatch = p1 === p2 && p1.length > 0;
+        
+        const canSubmit = otpSent && isSixDigits(otpInput.value) && passwordsDoMatch && passwordValid && phoneValid && confirmCheckbox.checked;
+        submitBtn.disabled = !canSubmit;
+        
+        // Show hint if confirm password is filled but doesn't match or password doesn't meet requirements
+        if (p2.length > 0) {
+          if (!passwordsDoMatch) {
+            document.getElementById('passwordMismatchHint').textContent = 'Passwords do not match.';
+            document.getElementById('passwordMismatchHint').style.display = 'block';
+          } else if (!passwordValid) {
+            document.getElementById('passwordMismatchHint').textContent = 'Password does not meet requirements.';
+            document.getElementById('passwordMismatchHint').style.display = 'block';
+          } else {
+            document.getElementById('passwordMismatchHint').style.display = 'none';
+          }
+        } else {
+          document.getElementById('passwordMismatchHint').style.display = 'none';
+        }
+        
+        phoneHint.style.display = phoneValid || phone.value.length === 0 ? 'none' : 'block';
+        otpInput.disabled = !otpSent;
+      }
+      function updateSendState() {
+        if (remaining > 0) {
+          sendBtn.disabled = true;
+          sendBtn.textContent = `Resend (${remaining}s)`;
+        } else {
+          sendBtn.disabled = !canEnableSend();
+          sendBtn.textContent = otpSent ? 'Resend' : 'Send';
+        }
+      }
+      function startTimer(seconds) {
+        remaining = seconds;
+        updateSendState();
+        if (countdownInterval) clearInterval(countdownInterval);
+        countdownInterval = setInterval(() => {
+          remaining -= 1;
+          updateSendState();
+          if (remaining <= 0) {
+            clearInterval(countdownInterval);
+            countdownInterval = null;
+            updateSendState();
+          }
+        }, 1000);
+      }
+
+      email.addEventListener('input', () => {
+        updateSendState();
+        updateSubmitState();
+      });
+      
+      phone.addEventListener('input', () => {
+        // Only allow digits
+        phone.value = phone.value.replace(/\D/g, '').slice(0, 11);
+        updateSubmitState();
+      });
+      
+      document.getElementById('regPassword').addEventListener('input', () => {
+        updatePasswordRequirements();
+        updateSubmitState();
+      });
+      
+      document.getElementById('regPassword').addEventListener('focus', () => {
+        if (document.getElementById('regPassword').value.length === 0) {
+          document.getElementById('passwordRequirements').style.display = 'block';
+        }
+      });
+      
+      document.getElementById('regConfirmPassword').addEventListener('input', updateSubmitState);
+      confirmCheckbox.addEventListener('change', updateSubmitState);
+      otpInput.addEventListener('input', () => {
+        otpInput.value = otpInput.value.replace(/\D/g, '').slice(0, 6);
+        updateSubmitState();
+      });
+      sendBtn.addEventListener('click', async () => {
+        if (!canEnableSend()) return;
+        
+        const emailValue = email.value.trim();
+        showButtonLoading(sendBtn, 'Sending...');
+        
+        // Skip OTP if disabled
+        if (!ENABLE_OTP) {
+          otpSent = true;
+          otpInput.disabled = false;
+          otpInput.value = '000000'; // Auto-fill dummy OTP
+          hideButtonLoading(sendBtn);
+          sendBtn.disabled = true;
+          sendBtn.textContent = 'OTP Disabled (Testing Mode)';
+          updateSubmitState();
+          showAlertModal('OTP is disabled for testing. You can now register.', 'Testing Mode');
+          return;
+        }
+        
+        try {
+          // Call Supabase Edge Function to send OTP
+          const response = await fetch(`${supabaseClient.supabaseUrl}/functions/v1/send-otp`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${supabaseClient.supabaseKey}`
+            },
+            body: JSON.stringify({
+              email: emailValue,
+              purpose: 'register'
+            })
+          });
+          
+          const result = await response.json();
+          
+          if (result.success) {
+            otpSent = true;
+            otpInput.disabled = false;
+            hideButtonLoading(sendBtn);
+            startTimer(300); // 5 minutes
+            updateSubmitState();
+            showAlertModal('OTP sent! Please check your email inbox.', 'OTP Sent');
+          } else {
+            hideButtonLoading(sendBtn);
+            showAlertModal('Failed to send OTP. Please try again.', 'Error');
+          }
+        } catch (err) {
+          console.error('OTP send error:', err);
+          hideButtonLoading(sendBtn);
+          showAlertModal('Failed to send OTP. Please check your connection.', 'Connection Error');
+        }
+      });
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        if (submitBtn.disabled) {
+          return;
+        }
+
+        showButtonLoading(submitBtn, 'Registering...');
+
+        // Get form values
+        const firstName = document.getElementById('regFirstName').value.trim();
+        const middleName = document.getElementById('regMiddleName').value.trim();
+        const lastName = document.getElementById('regLastName').value.trim();
+        const suffix = document.getElementById('regSuffix').value.trim();
+        
+        // Combine name parts
+        let fullname = `${firstName} ${lastName}`;
+        if (middleName) {
+          fullname = `${firstName} ${middleName} ${lastName}`;
+        }
+        if (suffix) {
+          fullname += `, ${suffix}`;
+        }
+        
+        const emailValue = email.value.trim();
+        const phoneValue = phone.value.trim();
+        const password = document.getElementById('regPassword').value.trim();
+        const enteredOtp = otpInput.value.trim();
+
+        // Final validation
+        if (!/^\d{11}$/.test(phoneValue)) {
+          hideButtonLoading(submitBtn);
+          showAlertModal('Phone number must be exactly 11 digits.', 'Invalid Phone');
+          return;
+        }
+        
+        if (!isPasswordValid(password)) {
+          hideButtonLoading(submitBtn);
+          showAlertModal('Password does not meet the requirements.', 'Invalid Password');
+          return;
+        }
+
+        try {
+          // Skip OTP verification if disabled
+          if (!ENABLE_OTP) {
+            // Skip OTP verification, proceed directly to registration
+          } else {
+            // Verify OTP from database
+            const { data: otpRecord, error: otpError } = await supabaseClient
+              .from('otp_codes')
+              .select('*')
+              .eq('email', emailValue)
+              .eq('otp_code', enteredOtp)
+              .eq('purpose', 'register')
+              .eq('verified', false)
+              .gt('expires_at', new Date().toISOString())
+              .order('created_at', { ascending: false })
+              .limit(1)
+              .single();
+
+            if (otpError || !otpRecord) {
+              hideButtonLoading(submitBtn);
+              showAlertModal('Invalid or expired OTP. Please request a new code.', 'Invalid OTP');
+              return;
+            }
+
+            // Mark OTP as verified
+            await supabaseClient
+              .from('otp_codes')
+              .update({ verified: true })
+              .eq('id', otpRecord.id);
+          }
+
+          // Check if email already exists in database
+          const { data: existingCustomer, error: checkError } = await supabaseClient
+            .from('customers')
+            .select('email')
+            .eq('email', emailValue)
+            .single();
+
+          if (existingCustomer) {
+            hideButtonLoading(submitBtn);
+            showAlertModal('This email is already registered. Please login instead.', 'Email Already Exists');
+            return;
+          }
+
+          // Simple password hash (in production, use proper hashing on server)
+          const passwordHash = btoa(password); // Base64 encode for demo purposes
+
+          // Insert new customer into database
+          const { data: newCustomer, error: insertError } = await supabaseClient
+            .from('customers')
+            .insert([{
+              name: fullname,
+              email: emailValue,
+              phone: phoneValue,
+              password_hash: passwordHash
+            }])
+            .select()
+            .single();
+
+          if (insertError) {
+            console.error('Registration error:', insertError);
+            hideButtonLoading(submitBtn);
+            alert('Registration failed. Please try again.');
+            return;
+          }
+
+          hideButtonLoading(submitBtn);
+          showAlertModal('Registration successful! You can now login.', 'Success', () => {
+            window.location.href = 'index.html';
+          });
+
+        } catch (err) {
+          console.error('Unexpected error during registration:', err);
+          hideButtonLoading(submitBtn);
+          showAlertModal('An error occurred. Please try again.', 'Error');
+        }
+      });
+
+      updateSendState();
+      updateSubmitState();
+    })();
+  </script>
+
+  <!-- Alert Modal -->
+  <div id="alertModal" class="alert-modal">
+    <div class="alert-modal-content">
+      <div class="alert-modal-header">
+        <h3 id="alertModalTitle">Notice</h3>
+      </div>
+      <div class="alert-modal-body">
+        <p id="alertModalMessage"></p>
+      </div>
+      <div class="alert-modal-footer">
+        <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <style>
+  .alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+  .alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+  @keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+  .alert-modal-header { padding: 20px; background: #1c1c1c; color: #fff; border-radius: 12px 12px 0 0; }
+  .alert-modal-header h3 { margin: 0; font-size: 18px; }
+  .alert-modal-body { padding: 20px 30px; }
+  .alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+  .alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+  .alert-modal-btn { background: #1c1c1c; color: #fff; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; transition: background 0.3s ease; }
+  .alert-modal-btn:hover { background: #333333; }
+  </style>
+
+  <script>
+  let modalCallback = null;
+  
+  function showAlertModal(message, title = 'Notice', callback = null) {
+    document.getElementById('alertModalTitle').textContent = title;
+    document.getElementById('alertModalMessage').textContent = message;
+    document.getElementById('alertModal').style.display = 'block';
+    modalCallback = callback;
+  }
+  
+  function closeAlertModal() {
+    document.getElementById('alertModal').style.display = 'none';
+    if (modalCallback) {
+      const cb = modalCallback;
+      modalCallback = null;
+      cb();
+    }
+  }
+  </script>
+</body>
+</html>

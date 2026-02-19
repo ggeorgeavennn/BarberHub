@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub – Admin</title>
+  <link rel="stylesheet" href="css/admin.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+  <style>
+    /* Notification Button */
+    .notification-btn {
+      position: relative;
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 8px;
+      transition: background-color 0.2s;
+      margin-right: 15px;
+    }
+    .notification-btn:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+    }
+    .notification-btn .notification-icon {
+      width: 24px;
+      height: 24px;
+      object-fit: contain;
+      filter: brightness(0) invert(1);
+    }
+    .notification-count {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      background: #e74c3c;
+      color: #1c1c1c;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 2px 6px;
+      border-radius: 10px;
+      min-width: 18px;
+      text-align: center;
+      line-height: 1.2;
+    }
+    /* Notification Dropdown */
+    .notification-dropdown {
+      position: absolute;
+      top: 70px;
+      right: 20px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+      width: 400px;
+      max-width: 90vw;
+      max-height: 500px;
+      overflow-y: auto;
+      z-index: 1000;
+      animation: dropdownSlideIn 0.3s ease-out;
+    }
+    @keyframes dropdownSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .notification-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 15px 20px;
+      border-bottom: 1px solid #eee;
+      position: sticky;
+      top: 0;
+      background: white;
+      border-radius: 12px 12px 0 0;
+    }
+    .notification-header h4 {
+      margin: 0;
+      font-size: 16px;
+      color: #2c3e50;
+    }
+    .notification-close {
+      background: none;
+      border: none;
+      color: #666;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 0;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      transition: background-color 0.2s;
+    }
+    .notification-close:hover {
+      background-color: rgba(0, 0, 0, 0.1);
+    }
+    .notification-content {
+      padding: 10px 0;
+    }
+    .notification-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 15px 20px;
+      transition: background-color 0.2s;
+      border-bottom: 1px solid #f5f5f5;
+    }
+    .notification-item:hover {
+      background-color: #f8f9fa;
+    }
+    .notification-item:last-child {
+      border-bottom: none;
+    }
+    .notification-icon-small {
+      width: 36px;
+      height: 36px;
+      background: #27ae60;
+      color: #1c1c1c;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: bold;
+      flex-shrink: 0;
+    }
+    .notification-details {
+      flex: 1;
+    }
+    .notification-title {
+      margin: 0 0 4px 0;
+      font-size: 14px;
+      font-weight: 600;
+      color: #1c1c1c;
+    }
+    .notification-message {
+      margin: 0 0 6px 0;
+      font-size: 13px;
+      color: #666;
+      line-height: 1.4;
+    }
+    .notification-time {
+      font-size: 12px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Admin Dashboard</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <button class="notification-btn" id="adminNotificationBtn">
+        <img src="images/notification.png" alt="Notifications" class="notification-icon">
+        <span class="notification-count" id="adminNotificationCount">0</span>
+      </button>
+      <a href="index.html" class="logout-btn" id="logoutLink">Logout</a>
+    </div>
+  </nav>
+
+  <!-- Notification Dropdown -->
+  <div class="notification-dropdown" id="adminNotification" style="display: none;">
+    <div class="notification-header">
+      <h4>Notifications</h4>
+      <button class="notification-close" onclick="closeNotification('adminNotification')">&times;</button>
+    </div>
+    <div class="notification-content" id="adminNotificationContent">
+      <!-- Loaded dynamically -->
+    </div>
+  </div>
+
+  <!-- Main container with sidebar and content -->
+  <div style="max-width:1400px;margin:30px auto;padding:0 20px;display:flex;gap:20px;align-items:flex-start;">
+    <!-- Left Sidebar -->
+    <div class="sidebar" style="width:250px;background:#ffffff;border-radius:12px;padding:20px;box-shadow:0 2px 8px rgba(0,0,0,0.1);display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100vh - 150px);position:sticky;top:90px;">
+      <div style="width:100%;">
+        <div class="sidebar-item clickable" onclick="location.href='trackincome.html'" style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;cursor:pointer;transition:background 0.2s;margin-bottom:8px;">
+          <img src="images/income.png" alt="Track income" style="width:32px;height:32px;">
+          <p style="margin:0;font-weight:500;">Track income</p>
+        </div>
+        <div class="sidebar-item clickable" onclick="location.href='manageemployees.html'" style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;cursor:pointer;transition:background 0.2s;margin-bottom:8px;">
+          <img src="images/employees.png" alt="Manage employees" style="width:32px;height:32px;">
+          <p style="margin:0;font-weight:500;">Manage employees</p>
+        </div>
+      <div class="sidebar-item clickable" onclick="location.href='manageappointment.html'" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:8px;cursor:pointer;transition:background 0.2s;margin-bottom:8px;position:relative;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <img src="images/schedule.png" alt="Manage appointments" style="width:32px;height:32px;">
+          <p style="margin:0;font-weight:500;">Manage appointments</p>
+        </div>
+        <span id="pendingAppointmentsBadge" style="display:none;background:#e74c3c;color: #1c1c1c;font-size:11px;font-weight:bold;padding:3px 8px;border-radius:10px;min-width:20px;text-align:center;">0</span>
+      </div>
+      <div class="sidebar-item clickable" onclick="location.href='performance.html'" style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;cursor:pointer;transition:background 0.2s;margin-bottom:8px;">
+        <img src="images/performance.png" alt="Barber performance" style="width:32px;height:32px;">
+        <p style="margin:0;font-weight:500;">Barber performance</p>
+      </div>
+      <div class="sidebar-item clickable" onclick="location.href='bookwalkin.html'" style="display:flex;align-items:center;gap:12px;padding:12px;border-radius:8px;cursor:pointer;transition:background 0.2s;margin-bottom:8px;">
+        <img src="images/walk-in.png" alt="Book Walk-In" style="width:32px;height:32px;">
+        <p style="margin:0;font-weight:500;">Book Walk-In</p>
+      </div>
+      <div class="sidebar-item clickable" onclick="location.href='approval.html'" style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border-radius:8px;cursor:pointer;transition:background 0.2s;margin-bottom:8px;position:relative;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <img src="images/schedule.png" alt="Schedule approval" style="width:32px;height:32px;">
+          <p style="margin:0;font-weight:500;">Schedule approval</p>
+        </div>
+        <span id="approvalBadge" style="display:none;background:#e74c3c;color: #1c1c1c;font-size:11px;font-weight:bold;padding:3px 8px;border-radius:10px;min-width:20px;text-align:center;">0</span>
+      </div>
+      </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div style="flex:1;">
+      <!-- KPI Container -->
+      <div class="booking-container" style="background:#ffffff;border-radius:12px;padding:24px;box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px;">
+          <h3 style="margin:0;">Key Performance Indicators</h3>
+          <div>
+            <label for="kpiRange" style="font-size:12px;color:#666;margin-right:6px;">Range</label>
+            <select id="kpiRange" style="padding:8px 10px;border:1px solid #ccc;border-radius:6px;">
+              <option value="daily">Today</option>
+              <option value="weekly" selected>This Week</option>
+              <option value="monthly">This Month</option>
+              <option value="yearly">This Year</option>
+              <option value="all">All time</option>
+            </select>
+            <button id="kpiRefresh" style="margin-left:8px;padding:4px;background:transparent;border:none;cursor:pointer;" title="Refresh"><img src="images/refresh.png" alt="Refresh" style="width:24px;height:24px;"></button>
+          </div>
+        </div>
+        <div id="kpiGrid" style="display:grid;grid-template-columns:repeat(2,1fr);gap:16px;">
+          <!-- Row 1: Total Income & Avg per Barber -->
+          <div class="kpi-card" style="background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:20px;box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+            <p style="color:#666;font-size:13px;margin-bottom:8px;">Total Income</p>
+            <h2 id="kpiIncome" style="margin:0;font-size:32px;color:#333;">₱0</h2>
+          </div>
+          <div class="kpi-card" style="background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:20px;box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+            <p style="color:#666;font-size:13px;margin-bottom:8px;">Avg per Barber</p>
+            <h2 id="kpiAvg" style="margin:0;font-size:32px;color:#333;">₱0</h2>
+          </div>
+          
+          <!-- Row 2: Pending & Finished Bookings -->
+          <div class="kpi-card" style="background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:20px;box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+            <p style="color:#666;font-size:13px;margin-bottom:8px;">Pending Bookings</p>
+            <h2 id="kpiPending" style="margin:0;font-size:32px;color:#333;">0</h2>
+          </div>
+          <div class="kpi-card" style="background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:20px;box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+            <p style="color:#666;font-size:13px;margin-bottom:8px;">Finished Bookings</p>
+            <h2 id="kpiFinished" style="margin:0;font-size:32px;color:#333;">0</h2>
+          </div>
+          
+          <!-- Row 3: Reschedule & Cancellation Requests -->
+          <div class="kpi-card" style="background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:20px;box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+            <p style="color:#666;font-size:13px;margin-bottom:8px;">Reschedule Requests</p>
+            <h2 id="kpiReschedule" style="margin:0;font-size:32px;color:#333;">0</h2>
+          </div>
+          <div class="kpi-card" style="background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:20px;box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+            <p style="color:#666;font-size:13px;margin-bottom:8px;">Cancellation Requests</p>
+            <h2 id="kpiCancel" style="margin:0;font-size:32px;color:#333;">0</h2>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barber Cards Section -->
+      <div class="booking-container" style="background:#ffffff;border-radius:12px;padding:20px 24px 16px 24px;box-shadow:0 2px 8px rgba(0,0,0,0.1);margin-top:20px;">
+        <h3 style="margin:0 0 16px 0;">Today</h3>
+        <div id="barberCardsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;">
+          <!-- Barber cards will be loaded dynamically -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Fetch approval count for badge
+    async function fetchApprovalCount() {
+      try {
+        // Count pending schedule changes (leave requests and schedule change requests from barbers)
+        const { data, error } = await supabaseClient
+          .from('schedule_changes')
+          .select('id')
+          .eq('status', 'pending');
+
+        if (error) throw error;
+
+        const count = data?.length || 0;
+        const badge = document.getElementById('approvalBadge');
+        if (badge) {
+          badge.textContent = count;
+          badge.style.display = count > 0 ? 'inline-block' : 'none';
+        }
+      } catch (err) {
+        console.error('Error fetching approval count:', err);
+      }
+    }
+
+    // Fetch pending appointments count for badge
+    async function fetchPendingAppointmentsCount() {
+      try {
+        const { data, error } = await supabaseClient
+          .from('appointments')
+          .select('id')
+          .eq('status', 'pending');
+
+        if (error) throw error;
+
+        const count = data?.length || 0;
+        const badge = document.getElementById('pendingAppointmentsBadge');
+        if (badge) {
+          badge.textContent = count;
+          badge.style.display = count > 0 ? 'inline-block' : 'none';
+        }
+      } catch (err) {
+        console.error('Error fetching pending appointments count:', err);
+      }
+    }
+
+    // Fetch and display barber cards
+    async function loadBarberCards() {
+      try {
+        // Fetch all active barbers
+        const { data: barbers, error: barbersError } = await supabaseClient
+          .from('barbers')
+          .select('*')
+          .eq('status', 'active')
+          .order('name', { ascending: true });
+
+        if (barbersError) throw barbersError;
+
+        // Get today's date in local format
+        const today = new Date();
+        const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+        const barberCardsGrid = document.getElementById('barberCardsGrid');
+        barberCardsGrid.innerHTML = '';
+
+        for (const barber of barbers) {
+          // Count today's completed appointments
+          const { data: completedToday, error: completedError } = await supabaseClient
+            .from('appointments')
+            .select('id')
+            .eq('barber_name', barber.name)
+            .eq('status', 'completed')
+            .eq('appointment_date', todayStr);
+
+          const cutsToday = completedToday?.length || 0;
+
+          // Count pending appointments for today
+          const { data: pendingTodayData, error: pendingError } = await supabaseClient
+            .from('appointments')
+            .select('id')
+            .eq('barber_name', barber.name)
+            .in('status', ['pending', 'confirmed'])
+            .eq('appointment_date', todayStr);
+
+          const pendingCount = pendingTodayData?.length || 0;
+
+          // Create barber card
+          const card = document.createElement('div');
+          card.className = 'barber-card';
+          card.style.cssText = 'background:#fff;border:1px solid #e0e0e0;border-radius:10px;padding:20px;box-shadow:0 2px 6px rgba(0,0,0,0.05);text-align:center;transition:transform 0.2s,box-shadow 0.2s;';
+          
+          const barberImage = barber.profile_image_url || 'images/User.png';
+          
+          card.innerHTML = `
+            <img src="${barberImage}" alt="${barber.name}" 
+                 style="width:80px;height:80px;border-radius:50%;object-fit:cover;margin-bottom:12px;border:3px solid #1c1c1c;" 
+                 onerror="this.src='images/User.png'">
+            <h4 style="margin:0 0 8px 0;font-size:16px;color:#1c1c1c;">${barber.name}</h4>
+            <div style="background:#f8f9fa;border-radius:8px;padding:12px;margin-bottom:8px;">
+              <p style="margin:0 0 4px 0;font-size:13px;color:#666;font-weight:600;">Cuts:</p>
+              <p style="margin:0;font-size:24px;color:#27ae60;font-weight:700;">${cutsToday}</p>
+            </div>
+            <div style="background:#f8f9fa;border-radius:8px;padding:12px;">
+              <p style="margin:0 0 4px 0;font-size:13px;color:#666;font-weight:600;">Today's Appointments:</p>
+              <p style="margin:0;font-size:24px;color:#e67e22;font-weight:700;">${pendingCount}</p>
+            </div>
+          `;
+
+          // Add hover effect
+          card.addEventListener('mouseenter', () => {
+            card.style.transform = 'translateY(-4px)';
+            card.style.boxShadow = '0 4px 12px rgba(0,0,0,0.1)';
+          });
+          card.addEventListener('mouseleave', () => {
+            card.style.transform = 'translateY(0)';
+            card.style.boxShadow = '0 2px 6px rgba(0,0,0,0.05)';
+          });
+
+          barberCardsGrid.appendChild(card);
+        }
+
+        if (barbers.length === 0) {
+          barberCardsGrid.innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#666;">No active barbers found.</p>';
+        }
+      } catch (err) {
+        console.error('Error loading barber cards:', err);
+        document.getElementById('barberCardsGrid').innerHTML = '<p style="grid-column:1/-1;text-align:center;color:#e74c3c;">Failed to load barber data.</p>';
+      }
+    }
+
+    // Fetch KPI data from Supabase
+    async function fetchKPIData(range) {
+      try {
+        // Calculate date range
+        const now = new Date();
+        let startDate = new Date();
+        
+        switch(range) {
+          case 'daily':
+            // Today only - set to start of today
+            startDate.setHours(0, 0, 0, 0);
+            break;
+          case 'weekly':
+            startDate.setDate(now.getDate() - 7);
+            break;
+          case 'monthly':
+            startDate.setMonth(now.getMonth() - 1);
+            break;
+          case 'yearly':
+            startDate.setFullYear(now.getFullYear() - 1);
+            break;
+          case 'all':
+            startDate = new Date('2020-01-01');
+            break;
+        }
+
+        // Use local date format to avoid timezone issues
+        const startYear = startDate.getFullYear();
+        const startMonth = String(startDate.getMonth() + 1).padStart(2, '0');
+        const startDay = String(startDate.getDate()).padStart(2, '0');
+        const startDateStr = `${startYear}-${startMonth}-${startDay}`;
+        
+        const endYear = now.getFullYear();
+        const endMonth = String(now.getMonth() + 1).padStart(2, '0');
+        const endDay = String(now.getDate()).padStart(2, '0');
+        const endDateStr = `${endYear}-${endMonth}-${endDay}`;
+
+        console.log('KPI Date range:', startDateStr, 'to', endDateStr);
+        console.log('Filter: Daily means last 24 hours');
+
+        // Fetch appointments from Supabase
+        const { data: appointments, error: aptError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .gte('appointment_date', startDateStr)
+          .lte('appointment_date', endDateStr);
+
+        if (aptError) {
+          console.error('Error fetching appointments:', aptError);
+          return { income: 0, bookings: 0, noshows: 0, avg: 0 };
+        }
+
+        console.log('Total appointments fetched:', appointments?.length || 0);
+        console.log('Sample appointments:', appointments?.slice(0, 3));
+        
+        // Log what we're counting - ONLY COMPLETED appointments for income
+        const validStatuses = appointments?.filter(apt => 
+          apt.status === 'completed'
+        );
+        console.log('Completed appointments (counted for income):', validStatuses?.length || 0);
+
+        // Count finished bookings (completed + cancelled) - from date range
+        const finishedBookings = appointments.filter(apt => 
+          apt.status === 'completed' || apt.status === 'cancelled'
+        ).length;
+
+        // For pending bookings, reschedule and cancel requests - fetch ALL regardless of date
+        const { data: allPending, error: pendingError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('status', 'pending');
+
+        if (pendingError) {
+          console.error('Error fetching pending appointments:', pendingError);
+        }
+
+        // Count pending bookings (excluding reschedule/cancel requests)
+        const pendingBookings = allPending?.filter(apt => 
+          !apt.notes || (!apt.notes.startsWith('[RESCHEDULE]') && !apt.notes.startsWith('[CANCEL]'))
+        ).length || 0;
+
+        // Count reschedule requests
+        const rescheduleRequests = allPending?.filter(apt => 
+          apt.notes && apt.notes.startsWith('[RESCHEDULE]')
+        ).length || 0;
+
+        // Count cancellation requests
+        const cancelRequests = allPending?.filter(apt => 
+          apt.notes && apt.notes.startsWith('[CANCEL]')
+        ).length || 0;
+
+        console.log('Pending bookings:', pendingBookings);
+        console.log('Reschedule requests:', rescheduleRequests);
+        console.log('Cancel requests:', cancelRequests);
+
+        // Calculate metrics - ONLY count completed appointments for income
+        const totalIncome = appointments.reduce((sum, apt) => {
+          if (apt.status === 'completed') {
+            return sum + parseFloat(apt.price || 350);
+          }
+          return sum;
+        }, 0);
+
+        const totalBookings = appointments.length;
+        const noShows = appointments.filter(apt => apt.status === 'cancelled').length;
+        
+        // Fetch barber count
+        const { data: barbers, error: barberError } = await supabaseClient
+          .from('barbers')
+          .select('id')
+          .eq('status', 'active');
+        
+        const barberCount = barbers ? barbers.length : 3;
+        const avgPerBarber = barberCount > 0 ? (totalIncome / barberCount) : 0;
+
+        return {
+          income: totalIncome,
+          bookings: totalBookings,
+          noshows: noShows,
+          avg: avgPerBarber,
+          pending: pendingBookings,
+          finished: finishedBookings,
+          reschedule: rescheduleRequests,
+          cancel: cancelRequests
+        };
+
+      } catch (err) {
+        console.error('Unexpected error fetching KPI data:', err);
+        return { income: 0, bookings: 0, noshows: 0, avg: 0, pending: 0, finished: 0, reschedule: 0, cancel: 0 };
+      }
+    }
+
+    function peso(n) { 
+      return '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); 
+    }
+
+    async function render() {
+      const range = document.getElementById('kpiRange').value;
+      const { income, bookings, noshows, avg, pending, finished, reschedule, cancel } = await fetchKPIData(range);
+      
+      document.getElementById('kpiIncome').textContent = peso(income);
+      document.getElementById('kpiAvg').textContent = peso(avg);
+      document.getElementById('kpiPending').textContent = pending;
+      document.getElementById('kpiFinished').textContent = finished;
+      document.getElementById('kpiReschedule').textContent = reschedule;
+      document.getElementById('kpiCancel').textContent = cancel;
+      
+      // Update approval badge as well
+      fetchApprovalCount();
+      fetchPendingAppointmentsCount();
+    }
+
+    // Event listeners
+    document.getElementById('kpiRefresh').addEventListener('click', render);
+    document.getElementById('kpiRange').addEventListener('change', render);
+    
+    // Initial load
+    render();
+    loadAdminNotifications();
+    loadBarberCards();
+
+    // Notification functions
+    function toggleNotification(notificationId) {
+      const notification = document.getElementById(notificationId);
+      if (notification) {
+        const isVisible = notification.style.display === 'block';
+        notification.style.display = isVisible ? 'none' : 'block';
+        // Clear notification count when opened
+        if (!isVisible) {
+          const countElement = document.getElementById('adminNotificationCount');
+          if (countElement) {
+            countElement.style.display = 'none';
+          }
+        }
+        console.log(`Toggled notification: ${notificationId}, now ${notification.style.display}`);
+      }
+    }
+
+    function closeNotification(notificationId) {
+      const notification = document.getElementById(notificationId);
+      if (notification) {
+        notification.style.display = 'none';
+      }
+    }
+
+    // Close notification when clicking outside
+    window.addEventListener('click', (event) => {
+      const notification = document.getElementById('adminNotification');
+      const notificationBtn = document.getElementById('adminNotificationBtn');
+      
+      if (notification && !notification.contains(event.target) && !notificationBtn.contains(event.target)) {
+        notification.style.display = 'none';
+      }
+    });
+
+    // Setup notification button click handler
+    const notificationBtn = document.getElementById('adminNotificationBtn');
+    if (notificationBtn) {
+      notificationBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        console.log('Admin notification button clicked!');
+        toggleNotification('adminNotification');
+      });
+    }
+
+    // Load admin notifications
+    async function loadAdminNotifications() {
+      try {
+        const notifications = [];
+        const now = new Date();
+        
+        // Get all appointments for various notifications
+        const { data: appointments, error: aptError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .order('created_at', { ascending: false });
+        
+        if (!aptError && appointments) {
+          appointments.forEach(apt => {
+            const createdDate = new Date(apt.created_at);
+            const hoursAgo = (now - createdDate) / (1000 * 60 * 60);
+            
+            // New appointment notifications (pending status, created in last 24 hours, no special tags)
+            if (apt.status === 'pending' && hoursAgo < 24 && (!apt.notes || (!apt.notes.startsWith('[RESCHEDULE]') && !apt.notes.startsWith('[CANCEL]')))) {
+              notifications.push({
+                icon: '📅',
+                title: 'New Appointment',
+                message: `${apt.customer_name} booked with ${apt.barber_name} on ${apt.appointment_date} at ${formatTime(apt.appointment_time)}`,
+                time: formatTimeAgo(createdDate),
+                priority: 2,
+                color: '#3498db'
+              });
+            }
+            
+            // Reschedule requests (pending with RESCHEDULE tag)
+            if (apt.status === 'pending' && apt.notes && apt.notes.startsWith('[RESCHEDULE]')) {
+              notifications.push({
+                icon: '🔄',
+                title: 'Reschedule Request',
+                message: `${apt.customer_name} requests to reschedule appointment with ${apt.barber_name} from ${apt.appointment_date}`,
+                time: formatTimeAgo(createdDate),
+                priority: 1,
+                color: '#f39c12'
+              });
+            }
+            
+            // Cancellation requests (pending with CANCEL tag)
+            if (apt.status === 'pending' && apt.notes && apt.notes.startsWith('[CANCEL]')) {
+              notifications.push({
+                icon: '❌',
+                title: 'Cancellation Request',
+                message: `${apt.customer_name} requests to cancel appointment with ${apt.barber_name} on ${apt.appointment_date}`,
+                time: formatTimeAgo(createdDate),
+                priority: 1,
+                color: '#e74c3c'
+              });
+            }
+          });
+        }
+        
+        // Get barber schedule change requests from schedule_changes table
+        const { data: scheduleChanges, error: scheduleError } = await supabaseClient
+          .from('schedule_changes')
+          .select('*')
+          .eq('status', 'pending')
+          .order('created_at', { ascending: false });
+        
+        if (!scheduleError && scheduleChanges) {
+          scheduleChanges.forEach(request => {
+            const createdDate = new Date(request.created_at);
+            
+            if (request.request_type === 'leave') {
+              // Leave request
+              const dateRange = request.start_date === request.end_date 
+                ? request.start_date 
+                : `${request.start_date} to ${request.end_date}`;
+              
+              notifications.push({
+                icon: '🏖️',
+                title: 'Leave Request',
+                message: `${request.barber_name} requests leave for ${dateRange}`,
+                time: formatTimeAgo(createdDate),
+                priority: 1,
+                color: '#1abc9c'
+              });
+            } else if (request.request_type === 'schedule') {
+              // Schedule change request
+              notifications.push({
+                icon: '📋',
+                title: 'Schedule Change Request',
+                message: `${request.barber_name} has requested a schedule change`,
+                time: formatTimeAgo(createdDate),
+                priority: 1,
+                color: '#9b59b6'
+              });
+            }
+          });
+        }
+        
+        // Sort by priority (urgent first)
+        notifications.sort((a, b) => a.priority - b.priority);
+        
+        // Limit to 10 most recent notifications
+        const recentNotifications = notifications.slice(0, 10);
+        
+        // Update notification count and content
+        const countElement = document.getElementById('adminNotificationCount');
+        const contentElement = document.getElementById('adminNotificationContent');
+        
+        if (countElement) {
+          countElement.textContent = recentNotifications.length;
+          countElement.style.display = recentNotifications.length > 0 ? 'inline-block' : 'none';
+        }
+        
+        if (contentElement) {
+          if (recentNotifications.length === 0) {
+            contentElement.innerHTML = '<div class="notification-item"><p style="text-align:center; color:#999; padding: 20px 0;">No new notifications</p></div>';
+          } else {
+            contentElement.innerHTML = recentNotifications.map(n => `
+              <div class="notification-item">
+                <div class="notification-icon-small" style="background: ${n.color};">${n.icon}</div>
+                <div class="notification-details">
+                  <p class="notification-title">${n.title}</p>
+                  <p class="notification-message">${n.message}</p>
+                  <span class="notification-time">${n.time}</span>
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+      } catch (err) {
+        console.error('Error loading admin notifications:', err);
+      }
+    }
+    
+    // Format time for notifications
+    function formatTime(timeStr) {
+      if (!timeStr) return 'N/A';
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    }
+    
+    // Format time ago
+    function formatTimeAgo(date) {
+      const now = new Date();
+      const diff = now - date;
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor(diff / (1000 * 60));
+      
+      if (minutes < 1) return 'Just now';
+      if (hours < 1) return `${minutes} minutes ago`;
+      if (hours < 24) return `${hours} hours ago`;
+      return `${Math.floor(hours / 24)} days ago`;
+    }
+    
+    // Refresh notifications every 30 seconds
+    setInterval(loadAdminNotifications, 30000);
+  </script>
+
+  <!-- Logout Confirmation Modal -->
+  <div id="logoutModal" class="terms-modal" style="display: none;">
+    <div class="terms-modal-content">
+      <div class="terms-header">
+        <h2>Sign out</h2>
+        <span class="terms-close" id="logoutClose">&times;</span>
+      </div>
+      <div class="terms-body">
+        <p>Are you sure you want to sign out?</p>
+      </div>
+      <div class="terms-footer-buttons">
+        <button class="terms-accept-btn" id="confirmLogoutBtn">Yes, sign out</button>
+        <button class="terms-decline-btn" id="cancelLogoutBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      const link = document.getElementById('logoutLink');
+      const modal = document.getElementById('logoutModal');
+      const closeX = document.getElementById('logoutClose');
+      const confirmBtn = document.getElementById('confirmLogoutBtn');
+      const cancelBtn = document.getElementById('cancelLogoutBtn');
+      function open(){ modal.style.display = 'block'; }
+      function close(){ modal.style.display = 'none'; }
+      if (link) link.addEventListener('click', (e)=>{ e.preventDefault(); open(); });
+      if (closeX) closeX.addEventListener('click', close);
+      if (cancelBtn) cancelBtn.addEventListener('click', close);
+      if (confirmBtn) confirmBtn.addEventListener('click', ()=>{
+        try { localStorage.clear(); } catch(_){}
+        window.location.href = 'index.html';
+      });
+      window.addEventListener('click', (event) => { if (event.target === modal) close(); });
+    })();
+  </script>
+
+<!-- Sticky Chat Feature for Admin -->
+<div class="chat-widget">
+  <div class="chat-button" id="chatButton">
+    <img src="images/chat.png" alt="Chat">
+    <div class="chat-tooltip">Customer Messages</div>
+    <span class="chat-notification-badge" id="chatBadge" style="display: none;">0</span>
+  </div>
+  
+  <div class="chat-window" id="chatWindow" style="display: none;">
+    <div class="chat-header">
+      <div class="chat-header-info">
+        <div>
+          <h4 id="chatHeaderTitle">Customer Messages</h4>
+          <span class="chat-status" id="chatStatus">Select a customer</span>
+        </div>
+      </div>
+      <button class="chat-close" id="chatClose">&times;</button>
+    </div>
+    
+    <!-- Customer List View -->
+    <div class="chat-customer-list" id="customerList">
+      <div class="chat-search">
+        <input type="text" id="customerSearch" placeholder="Search customers...">
+      </div>
+      <div class="customer-items" id="customerItems">
+        <div class="chat-empty">No messages yet</div>
+      </div>
+    </div>
+    
+    <!-- Chat Messages View -->
+    <div class="chat-conversation" id="chatConversation" style="display: none;">
+      <div class="chat-back" id="chatBack">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M19 12H5M5 12L12 19M5 12L12 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        Back to list
+      </div>
+      
+      <div class="chat-messages" id="chatMessages">
+        <!-- Messages will be loaded here -->
+      </div>
+      
+      <div class="chat-image-preview" id="chatImagePreview" style="display: none;">
+        <div class="preview-container">
+          <img id="chatPreviewImg" src="" alt="Preview">
+          <button class="remove-preview" id="chatRemovePreview">&times;</button>
+        </div>
+      </div>
+      
+      <div class="chat-input-area">
+        <input type="file" id="chatImageInput" accept="image/png,image/jpeg,image/jpg" style="display: none;">
+        <button id="chatAttachBtn" title="Attach image">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <input type="text" id="chatInput" placeholder="Type your reply..." maxlength="500">
+        <button id="chatSend">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+            <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.chat-widget {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 9999;
+}
+
+.chat-button {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #1c1c1c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: transform 0.3s, box-shadow 0.3s;
+  position: relative;
+}
+
+.chat-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.chat-button img {
+  width: 30px;
+  height: 30px;
+  filter: brightness(0) invert(1);
+}
+
+.chat-notification-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: #e74c3c;
+  color: white;
+  font-size: 12px;
+  font-weight: bold;
+  padding: 4px 8px;
+  border-radius: 12px;
+  min-width: 20px;
+  text-align: center;
+}
+
+.chat-tooltip {
+  position: absolute;
+  right: 70px;
+  background: #1c1c1c;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0.3s;
+  font-size: 14px;
+}
+
+.chat-button:hover .chat-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+.chat-window {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 400px;
+  height: 600px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chat-header {
+  background: #1c1c1c;
+  color: white;
+  padding: 15px;
+  border-radius: 12px 12px 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.chat-header-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chat-header-info h4 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.chat-status {
+  font-size: 12px;
+  color: #4caf50;
+}
+
+.chat-close {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s;
+}
+
+.chat-close:hover {
+  opacity: 0.7;
+}
+
+.chat-customer-list {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.chat-search {
+  padding: 15px;
+  border-bottom: 1px solid #e0e0e0;
+  flex-shrink: 0;
+}
+
+.chat-search input {
+  width: 100%;
+  padding: 10px 15px;
+  border: 1px solid #e0e0e0;
+  border-radius: 20px;
+  font-size: 14px;
+  outline: none;
+}
+
+.chat-search input:focus {
+  border-color: #1c1c1c;
+}
+
+.customer-items {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.customer-item {
+  padding: 15px;
+  border-bottom: 1px solid #f0f0f0;
+  cursor: pointer;
+  transition: background 0.2s;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.customer-item:hover {
+  background: #f8f9fa;
+}
+
+.customer-item.unread {
+  background: #e3f2fd;
+}
+
+.customer-info {
+  flex: 1;
+}
+
+.customer-name {
+  font-weight: 600;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.customer-last-message {
+  font-size: 13px;
+  color: #666;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.customer-unread-badge {
+  background: #1c1c1c;
+  color: white;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: bold;
+}
+
+.chat-empty {
+  text-align: center;
+  color: #999;
+  padding: 40px 20px;
+  font-size: 14px;
+}
+
+.chat-conversation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
+.chat-back {
+  padding: 12px 15px;
+  border-bottom: 1px solid #e0e0e0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: #1c1c1c;
+  font-weight: 500;
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+
+.chat-back:hover {
+  background: #f5f5f5;
+}
+
+.chat-messages {
+  flex: 1;
+  padding: 15px;
+  overflow-y: auto;
+  background: #f5f5f5;
+  min-height: 0;
+}
+
+.chat-message {
+  margin-bottom: 15px;
+  display: flex;
+  gap: 8px;
+}
+
+.chat-message.admin {
+  flex-direction: row-reverse;
+}
+
+.chat-message-content {
+  max-width: 70%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.chat-message-content img {
+  max-width: 200px;
+  max-height: 200px;
+  border-radius: 8px;
+  margin-top: 5px;
+  cursor: pointer;
+  display: block;
+}
+
+.chat-message.admin .chat-message-content {
+  background: #1c1c1c;
+  color: white;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-message.customer .chat-message-content {
+  background: white;
+  color: #333;
+  border-bottom-left-radius: 4px;
+}
+
+.chat-message-time {
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
+  text-align: right;
+}
+
+.chat-message.customer .chat-message-time {
+  text-align: left;
+}
+
+.chat-image-preview {
+  padding: 10px 15px;
+  background: #f5f5f5;
+  border-top: 1px solid #e0e0e0;
+  flex-shrink: 0;
+}
+
+.preview-container {
+  position: relative;
+  display: inline-block;
+}
+
+.preview-container img {
+  max-width: 150px;
+  max-height: 150px;
+  border-radius: 8px;
+  border: 2px solid #1c1c1c;
+}
+
+.remove-preview {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ff4444;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-preview:hover {
+  background: #cc0000;
+}
+
+.chat-input-area {
+  padding: 15px;
+  background: white;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  gap: 10px;
+  border-radius: 0 0 12px 12px;
+  flex-shrink: 0;
+}
+
+.chat-input-area input {
+  flex: 1;
+  padding: 10px 15px;
+  border: 1px solid #e0e0e0;
+  border-radius: 20px;
+  font-size: 14px;
+  outline: none;
+}
+
+.chat-input-area input:focus {
+  border-color: #1c1c1c;
+}
+
+.chat-input-area button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #1c1c1c;
+  border: none;
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.3s;
+}
+
+.chat-input-area button:hover {
+  background: #333;
+}
+
+.chat-input-area button:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+</style>
+
+<script>
+// Admin Chat functionality
+(function() {
+  const chatButton = document.getElementById('chatButton');
+  const chatWindow = document.getElementById('chatWindow');
+  const chatClose = document.getElementById('chatClose');
+  const chatInput = document.getElementById('chatInput');
+  const chatSend = document.getElementById('chatSend');
+  const chatMessages = document.getElementById('chatMessages');
+  const customerList = document.getElementById('customerList');
+  const chatConversation = document.getElementById('chatConversation');
+  const chatBack = document.getElementById('chatBack');
+  const customerItems = document.getElementById('customerItems');
+  const customerSearch = document.getElementById('customerSearch');
+  const chatBadge = document.getElementById('chatBadge');
+  const chatHeaderTitle = document.getElementById('chatHeaderTitle');
+  const chatStatus = document.getElementById('chatStatus');
+  const chatImageInput = document.getElementById('chatImageInput');
+  const chatAttachBtn = document.getElementById('chatAttachBtn');
+  const chatImagePreview = document.getElementById('chatImagePreview');
+  const chatPreviewImg = document.getElementById('chatPreviewImg');
+  const chatRemovePreview = document.getElementById('chatRemovePreview');
+  
+  let isOpen = false;
+  let selectedCustomer = null;
+  let customers = [];
+  let selectedImage = null;
+  
+  // Toggle chat window
+  chatButton.addEventListener('click', () => {
+    isOpen = !isOpen;
+    if (isOpen) {
+      chatWindow.style.display = 'flex';
+      chatButton.style.display = 'none';
+      loadCustomerList();
+    }
+  });
+  
+  chatClose.addEventListener('click', () => {
+    isOpen = false;
+    chatWindow.style.display = 'none';
+    chatButton.style.display = 'flex';
+    showCustomerList();
+  });
+  
+  chatBack.addEventListener('click', () => {
+    showCustomerList();
+  });
+  
+  function showCustomerList() {
+    customerList.style.display = 'flex';
+    chatConversation.style.display = 'none';
+    chatHeaderTitle.textContent = 'Customer Messages';
+    chatStatus.textContent = 'Select a customer';
+    selectedCustomer = null;
+    clearImagePreview();
+  }
+  
+  function showConversation(customerEmail, customerName) {
+    customerList.style.display = 'none';
+    chatConversation.style.display = 'flex';
+    chatHeaderTitle.textContent = customerName;
+    chatStatus.textContent = 'Online';
+    selectedCustomer = customerEmail;
+    loadChatMessages(customerEmail);
+    chatInput.focus();
+  }
+  
+  // Load customer list
+  async function loadCustomerList() {
+    try {
+      const { data: messages, error } = await supabaseClient
+        .from('chat_messages')
+        .select('customer_email, customer_name, message, created_at, is_read, sender_type')
+        .order('created_at', { ascending: false });
+      
+      if (error) {
+        console.error('Error loading customers:', error);
+        return;
+      }
+      
+      // Group by customer
+      const customerMap = {};
+      let unreadCount = 0;
+      
+      messages.forEach(msg => {
+        if (!customerMap[msg.customer_email]) {
+          customerMap[msg.customer_email] = {
+            email: msg.customer_email,
+            name: msg.customer_name,
+            lastMessage: msg.message,
+            lastMessageSender: msg.sender_type,
+            lastTime: msg.created_at,
+            unread: 0
+          };
+        }
+        
+        if (!msg.is_read && msg.sender_type === 'customer') {
+          customerMap[msg.customer_email].unread++;
+          unreadCount++;
+        }
+      });
+      
+      customers = Object.values(customerMap);
+      
+      // Update badge
+      if (unreadCount > 0) {
+        chatBadge.textContent = unreadCount;
+        chatBadge.style.display = 'block';
+      } else {
+        chatBadge.style.display = 'none';
+      }
+      
+      renderCustomerList();
+      
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  }
+  
+  // Render customer list
+  function renderCustomerList(searchTerm = '') {
+    if (customers.length === 0) {
+      customerItems.innerHTML = '<div class="chat-empty">No messages yet</div>';
+      return;
+    }
+    
+    const filtered = customers.filter(c => 
+      c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.email.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+    
+    customerItems.innerHTML = filtered.map(customer => {
+      const lastMessagePrefix = customer.lastMessageSender === 'admin' ? 'You: ' : '';
+      return `
+        <div class="customer-item ${customer.unread > 0 ? 'unread' : ''}" onclick="adminChat.selectCustomer('${customer.email}', '${customer.name}')">
+          <div class="customer-info">
+            <div class="customer-name">${customer.name}</div>
+            <div class="customer-last-message">${lastMessagePrefix}${customer.lastMessage}</div>
+          </div>
+          ${customer.unread > 0 ? `<div class="customer-unread-badge">${customer.unread}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+  
+  // Load chat messages for selected customer
+  async function loadChatMessages(customerEmail) {
+    try {
+      const { data: messages, error } = await supabaseClient
+        .from('chat_messages')
+        .select('*')
+        .eq('customer_email', customerEmail)
+        .order('created_at', { ascending: true });
+      
+      if (error) {
+        console.error('Error loading messages:', error);
+        return;
+      }
+      
+      chatMessages.innerHTML = '';
+      
+      messages.forEach(msg => {
+        appendMessage(msg.message, msg.sender_type, msg.created_at, msg.image_url);
+      });
+      
+      // Mark as read
+      await supabaseClient
+        .from('chat_messages')
+        .update({ is_read: true })
+        .eq('customer_email', customerEmail)
+        .eq('sender_type', 'customer')
+        .eq('is_read', false);
+      
+      scrollToBottom();
+      loadCustomerList(); // Refresh customer list to update unread counts
+      
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  }
+  
+  // Send message
+  async function sendMessage() {
+    const message = chatInput.value.trim();
+    if (!message && !selectedImage) return;
+    if (!selectedCustomer) return;
+    
+    try {
+      const customerName = customers.find(c => c.email === selectedCustomer)?.name || 'Customer';
+      let imageUrl = null;
+      
+      // Upload image if selected
+      if (selectedImage) {
+        const fileName = `chat-${Date.now()}-${selectedImage.name}`;
+        const { data: uploadData, error: uploadError } = await supabaseClient.storage
+          .from('chat-images')
+          .upload(fileName, selectedImage);
+        
+        if (uploadError) {
+          console.error('Error uploading image:', uploadError);
+          alert('Failed to upload image. Please try again.');
+          return;
+        }
+        
+        // Get public URL
+        const { data: urlData } = supabaseClient.storage
+          .from('chat-images')
+          .getPublicUrl(fileName);
+        
+        imageUrl = urlData.publicUrl;
+      }
+      
+      const { data, error } = await supabaseClient
+        .from('chat_messages')
+        .insert([{
+          customer_email: selectedCustomer,
+          customer_name: customerName,
+          message: message || '📷 Image',
+          sender_type: 'admin',
+          is_read: false,
+          image_url: imageUrl
+        }])
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('Error sending message:', error);
+        return;
+      }
+      
+      chatInput.value = '';
+      clearImagePreview();
+      appendMessage(message || '📷 Image', 'admin', new Date(), imageUrl);
+      scrollToBottom();
+      
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  }
+  
+  // Append message to UI
+  function appendMessage(message, senderType, timestamp, imageUrl = null) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `chat-message ${senderType}`;
+    
+    const time = new Date(timestamp);
+    const timeStr = time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    
+    let imageHTML = '';
+    if (imageUrl) {
+      imageHTML = `<img src="${imageUrl}" alt="Attached image" onclick="window.open('${imageUrl}', '_blank')">`;
+    }
+    
+    messageDiv.innerHTML = `
+      <div class="chat-message-content">
+        ${message}
+        ${imageHTML}
+        <div class="chat-message-time">${timeStr}</div>
+      </div>
+    `;
+    
+    chatMessages.appendChild(messageDiv);
+  }
+  
+  function scrollToBottom() {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+  
+  // Event listeners
+  chatSend.addEventListener('click', sendMessage);
+  chatInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+      sendMessage();
+    }
+  });
+  
+  // Image attachment
+  chatAttachBtn.addEventListener('click', () => {
+    chatImageInput.click();
+  });
+  
+  chatImageInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Image size must be less than 5MB');
+        return;
+      }
+      selectedImage = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        chatPreviewImg.src = e.target.result;
+        chatImagePreview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+  
+  chatRemovePreview.addEventListener('click', () => {
+    clearImagePreview();
+  });
+  
+  function clearImagePreview() {
+    selectedImage = null;
+    chatImageInput.value = '';
+    chatPreviewImg.src = '';
+    chatImagePreview.style.display = 'none';
+  }
+  
+  customerSearch.addEventListener('input', (e) => {
+    renderCustomerList(e.target.value);
+  });
+  
+  // Expose to global for onclick handlers
+  window.adminChat = {
+    selectCustomer: showConversation
+  };
+  
+  // Poll for new messages every 5 seconds
+  setInterval(() => {
+    if (isOpen) {
+      if (selectedCustomer) {
+        loadChatMessages(selectedCustomer);
+      }
+      loadCustomerList();
+    } else {
+      // Just update badge when closed
+      loadCustomerList();
+    }
+  }, 5000);
+  
+  // Check for pending chat message on page load
+  async function checkPendingChatMessage() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const openChat = urlParams.get('openChat');
+    
+    if (openChat === 'true') {
+      const chatDataStr = sessionStorage.getItem('pendingChatMessage');
+      
+      if (chatDataStr) {
+        try {
+          const chatData = JSON.parse(chatDataStr);
+          
+          // Clear the session storage
+          sessionStorage.removeItem('pendingChatMessage');
+          
+          // Open chat window
+          isOpen = true;
+          chatWindow.style.display = 'flex';
+          chatButton.style.display = 'none';
+          
+          // Load customer list first
+          await loadCustomerList();
+          
+          // Wait a bit for the customer list to render
+          setTimeout(async () => {
+            // Find the customer and open conversation
+            const customer = customers.find(c => c.email === chatData.customerEmail);
+            
+            if (customer) {
+              // Open the conversation with this customer
+              showConversation(chatData.customerEmail, chatData.customerName);
+              
+              // Wait for messages to load, then send the appointment details
+              setTimeout(async () => {
+                try {
+                  // Send the appointment details message automatically
+                  const { data, error } = await supabaseClient
+                    .from('chat_messages')
+                    .insert([{
+                      customer_email: chatData.customerEmail,
+                      customer_name: chatData.customerName,
+                      message: chatData.message,
+                      sender_type: 'admin',
+                      is_read: false
+                    }]);
+                  
+                  if (!error) {
+                    // Reload messages to show the sent message
+                    loadChatMessages(chatData.customerEmail);
+                  }
+                } catch (err) {
+                  console.error('Error sending appointment details:', err);
+                }
+              }, 500);
+            } else {
+              // Customer not found in chat history, create first message
+              try {
+                const { data, error } = await supabaseClient
+                  .from('chat_messages')
+                  .insert([{
+                    customer_email: chatData.customerEmail,
+                    customer_name: chatData.customerName,
+                    message: chatData.message,
+                    sender_type: 'admin',
+                    is_read: false
+                  }]);
+                
+                if (!error) {
+                  // Reload customer list and open this conversation
+                  await loadCustomerList();
+                  setTimeout(() => {
+                    showConversation(chatData.customerEmail, chatData.customerName);
+                  }, 500);
+                }
+              } catch (err) {
+                console.error('Error creating first message:', err);
+              }
+            }
+          }, 500);
+          
+          // Clean up URL
+          window.history.replaceState({}, document.title, 'admin.html');
+          
+        } catch (err) {
+          console.error('Error processing pending chat message:', err);
+        }
+      }
+    }
+  }
+  
+  // Call on page load
+  setTimeout(checkPendingChatMessage, 1000);
+})();
+</script>
+
+</body>
+</html>
+
+

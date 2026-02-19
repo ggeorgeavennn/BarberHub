@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub  Manage Schedule</title>
+  <link rel="stylesheet" href="css/manageschedule.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #ffffff; color: #1c1c1c; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #ffffff; color: #1c1c1c; border: 2px solid #e0e0e0; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+</style>
+</head>
+<body>
+
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Manage Schedule</span>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Back Button Container -->
+  <div style="max-width: 1200px; margin: 0 auto; padding: 20px 20px 0; text-align: right;">
+    <button onclick="window.location.href=`barber.html?barber=${barberUsername}`" style="background: #000; border: 1px solid #000; padding: 10px 20px; border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500; color: #fff; transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;" onmouseover="this.style.background='#333';" onmouseout="this.style.background='#000';">
+      Back
+    </button>
+  </div>
+
+  <!-- Main Flex Container -->
+  <div class="main-flex">
+    <!-- Weekly Schedule with Time Slots -->
+    <div class="schedule-card" style="max-width: 900px; margin: 0 auto;">
+      <h2>Manage Schedule</h2>
+      <p style="color: #666; font-size: 14px; margin-bottom: 16px;">Select days and set working hours for each day.</p>
+      
+      <div id="pendingRequestInfo" style="margin-bottom: 20px; padding: 12px; background: #fff3cd; border-radius: 8px; display: none;">
+        <p style="margin: 0; font-size: 14px; color: #856404;"><strong>? You have already requested a schedule change</strong></p>
+        <p id="pendingRequestText" style="margin: 4px 0 0 0; font-size: 12px; color: #856404;"></p>
+        <button id="editRequestBtn" style="margin-top: 8px; padding: 6px 12px; background: #ffc107; color: #000; border: none; border-radius: 4px; cursor: pointer; font-weight: 600;">Edit Request</button>
+      </div>
+      
+      <div id="scheduleContainer">
+        <!-- Days will be dynamically generated here -->
+      </div>
+      
+      <div style="margin-top: 20px;">
+        <label for="scheduleReason" style="display: block; margin-bottom: 8px; font-weight: 600; color: #333;">Reason for Change:</label>
+        <textarea id="scheduleReason" rows="3" placeholder="Please explain why you need to change your schedule..." style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 8px; font-family: inherit; resize: vertical;"></textarea>
+      </div>
+      
+      <button class="request-btn">Request Schedule Change</button>
+    </div>
+  </div>
+
+  <script>
+  // Get barber info
+  const urlParams = new URLSearchParams(window.location.search);
+  const barberUsername = urlParams.get('barber') || localStorage.getItem('userId') || 'barber1';
+  
+  let barberDisplayName = 'Loading...';
+  let barberData = null;
+  let pendingRequest = null;
+  let isEditMode = false;
+  
+  console.log('Barber username:', barberUsername);
+
+  const daysOfWeek = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+  const dayLabels = {
+    'monday': 'Monday',
+    'tuesday': 'Tuesday',
+    'wednesday': 'Wednesday',
+    'thursday': 'Thursday',
+    'friday': 'Friday',
+    'saturday': 'Saturday',
+    'sunday': 'Sunday'
+  };
+
+  // Generate schedule UI with time slots
+  function generateScheduleUI(scheduleData = null) {
+    const container = document.getElementById('scheduleContainer');
+    container.innerHTML = '';
+
+    daysOfWeek.forEach(day => {
+      const dayDiv = document.createElement('div');
+      dayDiv.style.cssText = 'margin-bottom: 16px; padding: 12px; border: 2px solid #e0e0e0; border-radius: 8px; background: #f9f9f9;';
+      
+      const checkboxDiv = document.createElement('div');
+      checkboxDiv.style.cssText = 'display: flex; align-items: center; margin-bottom: 8px;';
+      
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.id = `day-${day}`;
+      checkbox.checked = true; // Default all days selected
+      checkbox.style.cssText = 'width: 18px; height: 18px; cursor: pointer; margin-right: 10px;';
+      
+      const label = document.createElement('label');
+      label.htmlFor = `day-${day}`;
+      label.textContent = dayLabels[day];
+      label.style.cssText = 'font-weight: 600; font-size: 16px; cursor: pointer; flex: 1;';
+      
+      checkboxDiv.appendChild(checkbox);
+      checkboxDiv.appendChild(label);
+      
+      const timeDiv = document.createElement('div');
+      timeDiv.id = `time-${day}`;
+      timeDiv.style.cssText = 'display: flex; gap: 12px; align-items: center; margin-left: 28px;';
+      
+      // Start time
+      const startLabel = document.createElement('label');
+      startLabel.textContent = 'Start:';
+      startLabel.style.cssText = 'font-weight: 500; font-size: 14px;';
+      
+      const startHourSelect = document.createElement('select');
+      startHourSelect.id = `start-hour-${day}`;
+      startHourSelect.style.cssText = 'padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;';
+      for (let h = 10; h <= 21; h++) {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = (h <= 12 ? h : h - 12) + (h < 12 ? ' AM' : ' PM');
+        startHourSelect.appendChild(opt);
+      }
+      
+      const startMinuteSelect = document.createElement('select');
+      startMinuteSelect.id = `start-minute-${day}`;
+      startMinuteSelect.style.cssText = 'padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; margin-left: 4px;';
+      ['00', '30'].forEach(min => {
+        const opt = document.createElement('option');
+        opt.value = min;
+        opt.textContent = ':' + min;
+        startMinuteSelect.appendChild(opt);
+      });
+      
+      // End time
+      const endLabel = document.createElement('label');
+      endLabel.textContent = 'End:';
+      endLabel.style.cssText = 'font-weight: 500; font-size: 14px; margin-left: 8px;';
+      
+      const endHourSelect = document.createElement('select');
+      endHourSelect.id = `end-hour-${day}`;
+      endHourSelect.style.cssText = 'padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px;';
+      for (let h = 10; h <= 21; h++) {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = (h <= 12 ? h : h - 12) + (h < 12 ? ' AM' : ' PM');
+        if (h === 21) opt.selected = true;
+        endHourSelect.appendChild(opt);
+      }
+      
+      const endMinuteSelect = document.createElement('select');
+      endMinuteSelect.id = `end-minute-${day}`;
+      endMinuteSelect.style.cssText = 'padding: 6px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; margin-left: 4px;';
+      ['00', '30'].forEach(min => {
+        const opt = document.createElement('option');
+        opt.value = min;
+        opt.textContent = ':' + min;
+        endMinuteSelect.appendChild(opt);
+      });
+      
+      timeDiv.appendChild(startLabel);
+      timeDiv.appendChild(startHourSelect);
+      timeDiv.appendChild(startMinuteSelect);
+      timeDiv.appendChild(endLabel);
+      timeDiv.appendChild(endHourSelect);
+      timeDiv.appendChild(endMinuteSelect);
+      
+      dayDiv.appendChild(checkboxDiv);
+      dayDiv.appendChild(timeDiv);
+      
+      // Toggle time inputs when checkbox changes
+      checkbox.addEventListener('change', () => {
+        if (checkbox.checked) {
+          timeDiv.style.display = 'flex';
+          dayDiv.style.background = '#f9f9f9';
+          dayDiv.style.borderColor = '#4CAF50';
+        } else {
+          timeDiv.style.display = 'none';
+          dayDiv.style.background = '#fafafa';
+          dayDiv.style.borderColor = '#e0e0e0';
+        }
+      });
+      
+      container.appendChild(dayDiv);
+    });
+
+    // Load schedule data if provided
+    if (scheduleData) {
+      try {
+        const schedule = typeof scheduleData === 'string' ? JSON.parse(scheduleData) : scheduleData;
+        
+        // First uncheck all days
+        daysOfWeek.forEach(day => {
+          const checkbox = document.getElementById(`day-${day}`);
+          if (checkbox) {
+            checkbox.checked = false;
+            checkbox.dispatchEvent(new Event('change'));
+          }
+        });
+
+        // Then load saved schedule
+        Object.keys(schedule).forEach(day => {
+          const checkbox = document.getElementById(`day-${day}`);
+          const startHourSelect = document.getElementById(`start-hour-${day}`);
+          const startMinuteSelect = document.getElementById(`start-minute-${day}`);
+          const endHourSelect = document.getElementById(`end-hour-${day}`);
+          const endMinuteSelect = document.getElementById(`end-minute-${day}`);
+          
+          if (checkbox && schedule[day]) {
+            checkbox.checked = true;
+            checkbox.dispatchEvent(new Event('change'));
+            
+            if (schedule[day].start) {
+              const time24 = convertTo24Hour(schedule[day].start);
+              const [hour, minute] = time24.split(':');
+              if (startHourSelect) startHourSelect.value = parseInt(hour);
+              if (startMinuteSelect) startMinuteSelect.value = minute;
+            }
+            if (schedule[day].end) {
+              const time24 = convertTo24Hour(schedule[day].end);
+              const [hour, minute] = time24.split(':');
+              if (endHourSelect) endHourSelect.value = parseInt(hour);
+              if (endMinuteSelect) endMinuteSelect.value = minute;
+            }
+          }
+        });
+      } catch (e) {
+        console.error('Error loading schedule:', e);
+      }
+    }
+  }
+
+  // Convert 12-hour format to 24-hour format
+  function convertTo24Hour(time) {
+    if (!time) return '07:00';
+    
+    // If already in 24-hour format
+    if (/^\d{2}:\d{2}$/.test(time)) return time;
+    
+    const match = time.match(/(\d+):(\d+)\s*(AM|PM)/i);
+    if (!match) return '07:00';
+    
+    let hours = parseInt(match[1]);
+    const minutes = match[2];
+    const meridiem = match[3].toUpperCase();
+    
+    if (meridiem === 'PM' && hours !== 12) hours += 12;
+    if (meridiem === 'AM' && hours === 12) hours = 0;
+    
+    return `${hours.toString().padStart(2, '0')}:${minutes}`;
+  }
+
+  // Convert 24-hour format to 12-hour format
+  function convertTo12Hour(time) {
+    if (!time) return '7:00AM';
+    
+    const [hours, minutes] = time.split(':').map(Number);
+    const meridiem = hours >= 12 ? 'PM' : 'AM';
+    const displayHours = hours % 12 || 12;
+    
+    return `${displayHours}:${minutes.toString().padStart(2, '0')}${meridiem}`;
+  }
+
+  // Load barber profile from database
+  async function loadBarberProfile() {
+    try {
+      console.log('Loading profile for barberUsername:', barberUsername);
+      
+      if (!barberUsername) {
+        throw new Error('No barber username provided');
+      }
+      
+      const { data, error } = await supabaseClient
+        .from('barbers')
+        .select('*')
+        .eq('username', barberUsername)
+        .single();
+      
+      console.log('Database query result:', { data, error });
+      
+      if (error) {
+        console.error('Database error:', error);
+        throw error;
+      }
+      
+      if (data) {
+        barberData = data;
+        barberDisplayName = data.name || 'Unknown';
+        
+        console.log('Loaded barber data:', data);
+        
+        // Load schedule
+        generateScheduleUI(data.schedule);
+        
+        // Check for pending requests
+        await checkPendingRequests();
+      } else {
+        throw new Error('No barber data found');
+      }
+    } catch (err) {
+      console.error('Error loading barber profile:', err);
+      console.error('Error details:', err.message, err.stack);
+      showAlertModal(`Failed to load profile: ${err.message}. Please check console for details.`, 'Error');
+    }
+  }
+
+  // Load rating from feedback (function disabled - profile card removed)
+  /*
+  async function loadRating() {
+    try {
+      const { data: feedbackData } = await supabaseClient
+        .from('feedback')
+        .select('rating')
+        .eq('barber_name', barberDisplayName);
+      
+      if (feedbackData && feedbackData.length > 0) {
+        const totalRating = feedbackData.reduce((sum, f) => sum + (f.rating || 0), 0);
+        const avgRating = totalRating / feedbackData.length;
+        const roundedAvg = Math.round(avgRating * 10) / 10;
+        const fullStars = Math.floor(avgRating);
+        const starsDisplay = '?'.repeat(fullStars) + '?'.repeat(5 - fullStars);
+        document.getElementById('avgRating').textContent = `${starsDisplay} (${roundedAvg}/5)`;
+      }
+    } catch (err) {
+      console.error('Error loading rating:', err);
+    }
+  }
+  */
+
+  // Check for pending schedule change requests
+  async function checkPendingRequests() {
+    try {
+      const { data: requests } = await supabaseClient
+        .from('schedule_changes')
+        .select('*')
+        .eq('barber_name', barberDisplayName)
+        .eq('status', 'pending')
+        .eq('request_type', 'schedule')
+        .order('created_at', { ascending: false })
+        .limit(1);
+      
+      if (requests && requests.length > 0) {
+        pendingRequest = requests[0];
+        showPendingRequest(pendingRequest);
+      }
+    } catch (err) {
+      console.error('Error checking pending requests:', err);
+    }
+  }
+
+  // Show pending request info
+  function showPendingRequest(request) {
+    const infoDiv = document.getElementById('pendingRequestInfo');
+    const textElem = document.getElementById('pendingRequestText');
+    
+    infoDiv.style.display = 'block';
+    
+    let scheduleText = 'Custom schedule';
+    try {
+      const schedule = JSON.parse(request.requested_schedule);
+      const days = Object.keys(schedule).map(d => dayLabels[d]).join(', ');
+      scheduleText = days;
+    } catch (e) {
+      scheduleText = request.requested_schedule;
+    }
+    
+    textElem.textContent = `You have a pending schedule change request: ${scheduleText}`;
+    
+    // Load the requested schedule
+    if (request.requested_schedule) {
+      generateScheduleUI(request.requested_schedule);
+    }
+  }
+
+  // Edit pending request
+  document.getElementById('editRequestBtn').addEventListener('click', () => {
+    isEditMode = true;
+    document.getElementById('pendingRequestInfo').style.display = 'none';
+    showAlertModal('You can now edit your schedule. Click "Request Schedule Change" to update your request.');
+  });
+
+  // Request Schedule Change button
+  document.querySelector('.request-btn').addEventListener('click', async () => {
+    // Check if there's a pending request and not in edit mode
+    if (pendingRequest && !isEditMode) {
+      showAlertModal('You already have a pending schedule change request. Please wait for admin approval or click "Edit Request" to modify it.');
+      return;
+    }
+
+    // Collect schedule data
+    const scheduleData = {};
+    let hasAtLeastOneDay = false;
+
+    daysOfWeek.forEach(day => {
+      const checkbox = document.getElementById(`day-${day}`);
+      const startHourSelect = document.getElementById(`start-hour-${day}`);
+      const startMinuteSelect = document.getElementById(`start-minute-${day}`);
+      const endHourSelect = document.getElementById(`end-hour-${day}`);
+      const endMinuteSelect = document.getElementById(`end-minute-${day}`);
+      
+      if (checkbox && checkbox.checked) {
+        hasAtLeastOneDay = true;
+        const startTime = `${startHourSelect.value.padStart(2, '0')}:${startMinuteSelect.value}`;
+        const endTime = `${endHourSelect.value.padStart(2, '0')}:${endMinuteSelect.value}`;
+        scheduleData[day] = {
+          start: convertTo12Hour(startTime),
+          end: convertTo12Hour(endTime)
+        };
+      }
+    });
+
+    if (!hasAtLeastOneDay) {
+      showAlertModal('Please select at least one day.');
+      return;
+    }
+
+    const reason = document.getElementById('scheduleReason').value.trim();
+    if (!reason) {
+      showAlertModal('Please provide a reason for the schedule change.');
+      return;
+    }
+
+    try {
+      const requestedScheduleJSON = JSON.stringify(scheduleData);
+      const currentScheduleJSON = barberData && barberData.schedule ? 
+        (typeof barberData.schedule === 'string' ? barberData.schedule : JSON.stringify(barberData.schedule)) :
+        JSON.stringify({
+          monday: {start: '7:00AM', end: '8:00PM'},
+          tuesday: {start: '7:00AM', end: '8:00PM'},
+          wednesday: {start: '7:00AM', end: '8:00PM'},
+          thursday: {start: '7:00AM', end: '8:00PM'},
+          friday: {start: '7:00AM', end: '8:00PM'},
+          saturday: {start: '7:00AM', end: '8:00PM'},
+          sunday: {start: '7:00AM', end: '8:00PM'}
+        });
+      
+      if (isEditMode && pendingRequest) {
+        // Update existing request
+        const { error } = await supabaseClient
+          .from('schedule_changes')
+          .update({
+            requested_schedule: requestedScheduleJSON,
+            reason: reason
+          })
+          .eq('id', pendingRequest.id);
+        
+        if (error) throw error;
+        
+        showAlertModal('Your schedule change request has been updated! Waiting for admin approval.');
+      } else {
+        // Create new request
+        const { error } = await supabaseClient
+          .from('schedule_changes')
+          .insert({
+            barber_name: barberDisplayName,
+            request_type: 'schedule',
+            current_schedule: currentScheduleJSON,
+            requested_schedule: requestedScheduleJSON,
+            reason: reason,
+            status: 'pending'
+          });
+        
+        if (error) throw error;
+        
+        showAlertModal('Your schedule change request has been sent to the admin!');
+      }
+      
+      window.location.href = `barber.html?barber=${barberUsername}`;
+    } catch (err) {
+      console.error('Error submitting request:', err);
+      showAlertModal('Failed to submit request. Please try again.');
+    }
+  });
+
+  // Initialize on page load
+  loadBarberProfile();
+
+function showAlertModal(message, title) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+}
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+});</script>
+
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

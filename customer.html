@@ -1,0 +1,4623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Customer Dashboard</title>
+  <link rel="stylesheet" href="css/customer.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10100; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #1c1c1c; color: #fff; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #1c1c1c; color: #fff; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Customer Dashboard</span>
+      </div>
+    </div>
+    <div class="nav-center">
+      <a href="bookinghistory.html" class="nav-link">Booking History</a>
+      <a href="bookinghistory.html?filter=done" class="nav-link">Leave Feedback</a>
+      <a href="bookinghistory.html?filter=ongoing" class="nav-link">Reschedule</a>
+    </div>
+    <div class="nav-right">
+      <button class="notification-btn" id="customerNotificationBtn">
+        <img src="images/notification.png" alt="Notifications" class="notification-icon">
+        <span class="notification-count" id="customerNotificationCount">0</span>
+      </button>
+      <a href="index.html" class="logout-btn" id="logoutLink">Logout</a>
+    </div>
+  </nav>
+
+  <!-- Notification Dropdown -->
+  <div class="notification-dropdown" id="customerNotification" style="display: none;">
+    <div class="notification-header">
+      <h4>Notifications</h4>
+      <button class="notification-close" onclick="closeNotification('customerNotification')">&times;</button>
+    </div>
+    <div class="notification-content" id="customerNotificationContent">
+      <!-- Loaded dynamically -->
+    </div>
+  </div>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <img src="images/Spruce.jpg" alt="Barbershop" class="hero-image">
+    <div class="hero-text">
+      <h2>Book an Appointment</h2>
+      <p>Select a barber, choose a date and time to book your appointment.</p>
+    </div>
+  </section>
+
+  <!-- Main Container -->
+  <div class="booking-container">
+    <div class="booking-layout">
+      <!-- Left Column: Booking Form -->
+      <div class="booking-form-column">
+        <form class="booking-form" id="bookingForm" action="confirmation.html" method="get">
+          
+          
+          <p class="note" style="background: #e8f4f8; padding: 15px; border-radius: 8px; text-align: center; color: #0066cc; margin: 10px 0 20px 0;">
+            You can add multiple people in one booking. Each person can choose their own barber, time, and service.
+          </p>
+
+          <!-- Person Tabs -->
+          <div class="person-tabs-container">
+            <div class="person-tabs" id="personTabs">
+              <!-- Person tabs will be added dynamically -->
+            </div>
+            <button type="button" class="add-person-tab-btn" id="addPersonTabBtn" title="Add Another Person">
+              +
+            </button>
+          </div>
+
+          <!-- People List Container -->
+          <div id="peopleContainer">
+            <!-- Person 1 (Main Customer) will be added dynamically -->
+          </div>
+
+          <button type="submit" class="book-btn" id="finalBookBtn" disabled>Proceed to Payment</button>
+          
+          <!-- Validation Notes -->
+          <div class="validation-notes" id="validationNotes">
+            <!-- Dynamic validation messages will appear here -->
+          </div>  
+
+        </form>
+      </div>
+
+      <!-- Right Column: Summary -->
+      <div class="booking-summary-column">
+        <div class="booking-summary" id="bookingSummary">
+          <h3>Booking Summary</h3>
+          <div id="summaryDetails"></div>
+          <div class="summary-total">
+            <strong>Total Amount:</strong> <span id="totalAmount">₱0.00</span>
+          </div>
+          <div class="summary-note">
+            <p><small>Down payment required: <strong id="downPayment">₱0.00</strong> (50%)</small></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-section">
+          <h3>Contact Us</h3>
+          <p>Phone: 0927 636 2649</p>
+          <p>Email: partnershipdna02@gmail.com</p>
+        </div>
+        
+        <div class="footer-section">
+          <h3>Follow Us</h3>
+          <div class="social-links">
+            <a href="https://www.facebook.com/profile.php?id=61557895063072" target="_blank" class="social-link">
+              <img src="images/facebook.png" alt="Facebook" class="social-icon">
+            </a>
+            <a href="https://www.instagram.com/sprucebarbershopandtattoo/" target="_blank" class="social-link">
+              <img src="images/instagram.png" alt="Instagram" class="social-icon">
+            </a>
+          </div>
+        </div>
+        
+        <div class="footer-section">
+          <h3>Location</h3>
+          <p>23 Zabarte Rd, Novaliches</p>
+          <p>Quezon City, 1124 Metro Manila</p>
+        </div>
+        
+        <div class="footer-section">
+          <h3>Legal</h3>
+          <button class="terms-btn-footer" onclick="openTermsModal()">Terms & Conditions</button>
+        </div>
+      </div>
+      
+      <div class="footer-bottom">
+        <p>&copy; 2024 Spruce Barbershop. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Terms and Conditions Modal -->
+  <div id="termsModal" class="terms-modal">
+    <div class="terms-modal-content">
+      <div class="terms-header">
+        <h2>Terms and Conditions</h2>
+        <span class="terms-close" onclick="closeTermsModal()">&times;</span>
+      </div>
+      <div class="terms-body">
+        <div class="terms-section">
+          <h3>1. Payment Terms</h3>
+          <p><strong>Service Fee:</strong> All barbering services are priced at ₱350.00 per session.</p>
+          <p><strong>Downpayment Required:</strong> A downpayment of 50% (₱175.00) is required upon booking confirmation to secure your appointment slot.</p>
+          <p><strong>Remaining Balance:</strong> The remaining balance of ₱175.00 must be paid upon completion of the service.</p>
+          <p><strong>Payment Methods:</strong> We accept cash payments, GCash, PayMaya, and other digital payment methods.</p>
+        </div>
+
+        <div class="terms-section">
+          <h3>2. Cancellation and Refund Policy</h3>
+          <p><strong>Cancellation Refund:</strong> If you cancel your appointment, you are eligible for a refund of 80% of your downpayment (₱140.00).</p>
+          <p><strong>Maintenance Fee:</strong> 20% of the downpayment (₱35.00) will be retained as a maintenance fee for website operations and administrative costs.</p>
+          <p><strong>Cancellation Timeframe:</strong> Cancellations must be made at least 2 hours before your scheduled appointment time to be eligible for refund.</p>
+          <p><strong>No-Show Policy:</strong> Failure to show up for your appointment without prior cancellation will result in forfeiture of the entire downpayment. In such cases, the reserved time slot may be offered to walk-in customers.</p>
+        </div>
+
+        <div class="terms-section">
+          <h3>3. Data Privacy and Information Handling</h3>
+          <p><strong>Personal Information:</strong> We collect and store your personal information including name, contact details, and appointment history for service delivery purposes.</p>
+          <p><strong>Data Security:</strong> Your personal information is protected using industry-standard security measures and will not be shared with third parties without your consent.</p>
+          <p><strong>Data Usage:</strong> Your information is used solely for appointment management, service delivery, and improving our services.</p>
+          <p><strong>Data Retention:</strong> We retain your information for a period of 2 years after your last appointment for record-keeping purposes.</p>
+        </div>
+
+        <div class="terms-section">
+          <h3>4. Appointment Booking</h3>
+          <p><strong>Booking Confirmation:</strong> All appointments are subject to availability and confirmation by our barbers.</p>
+          <p><strong>Rescheduling:</strong> You may reschedule your appointment up to 2 hours before the scheduled time at no additional cost.</p>
+          <p><strong>Service Duration:</strong> Each appointment slot is allocated 30-45 minutes depending on the service requested.</p>
+          <p><strong>Arrival Time:</strong> Please arrive 5-10 minutes before your scheduled appointment time.</p>
+        </div>
+
+        <div class="terms-section">
+          <h3>5. Emergency Leave and Service Interruptions</h3>
+          <p>In cases of unforeseen circumstances such as emergency leave, illness, or other valid reasons that render a barber unavailable, the management reserves the right to adjust scheduled appointments. Affected customers will be notified immediately and required to confirm their preferred option: rescheduling, reassignment to another available barber. No changes will be finalized without customer confirmation.</p>
+        </div>
+
+        <div class="terms-section">
+          <h3>6. Service Terms</h3>
+          <p><strong>Service Quality:</strong> We strive to provide high-quality grooming services. If you are not satisfied, please inform us immediately.</p>
+          <p><strong>Health and Safety:</strong> Customers must inform us of any skin conditions, allergies, or health concerns before receiving services.</p>
+          <p><strong>Age Requirement:</strong> Customers under 16 years old must be accompanied by a parent or guardian.</p>
+          <p><strong>Right to Refuse Service:</strong> We reserve the right to refuse service to anyone who behaves inappropriately or poses a health risk.</p>
+        </div>
+
+        <div class="terms-section">
+          <h3>7. Website Usage</h3>
+          <p><strong>Account Responsibility:</strong> You are responsible for maintaining the confidentiality of your account credentials.</p>
+          <p><strong>Prohibited Activities:</strong> Users may not use the website for illegal activities, spam, or any form of harassment.</p>
+          <p><strong>Website Availability:</strong> We strive to maintain website availability but cannot guarantee uninterrupted service.</p>
+          <p><strong>Updates:</strong> These terms may be updated periodically. Continued use of our services constitutes acceptance of updated terms.</p>
+        </div>
+
+        <div class="terms-section">
+          <h3>8. Contact Information</h3>
+          <p><strong>Customer Service:</strong> For questions or concerns, contact us at partnershipdna02@gmail.com or call 0927 636 2649.</p>
+          <p><strong>Business Hours:</strong> Our customer service is available Monday to Sunday, 10:00 AM to 9:00 PM.</p>
+          <p><strong>Location:</strong> Spruce Barbershop, 23 Zabarte Rd, Novaliches, Quezon City, 1124 Metro Manila.</p>
+        </div>
+
+        <div class="terms-footer">
+          <p><strong>Last Updated:</strong> October 2025</p>
+          <p>By using our services, you acknowledge that you have read, understood, and agree to be bound by these Terms and Conditions.</p>
+        </div>
+      </div>
+      <div class="terms-footer-buttons" id="termsFooterButtons">
+        <div style="display: none; align-items: center; justify-content: center; gap: 10px; margin-bottom: 15px;" id="doNotShowAgainContainer">
+          <input type="checkbox" id="doNotShowAgainCheckbox" style="width: 18px; height: 18px; cursor: pointer;">
+          <label for="doNotShowAgainCheckbox" style="cursor: pointer; font-size: 14px; color: #666;">Do not show again</label>
+        </div>
+        <button class="terms-accept-btn" id="termsAcceptBtn" onclick="acceptTerms()">I Accept</button>
+        <button class="terms-accept-btn" id="proceedToPaymentBtn" onclick="proceedToPayment()" style="display: none;">Proceed to Payment</button>
+        <button class="terms-decline-btn" onclick="closeTermsModal()">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================================
+    // MULTI-PERSON BOOKING SYSTEM
+    // ============================================
+    
+    let peopleCount = 0;
+    let allBarbers = [];
+    let bookingDataStore = {}; // Renamed to avoid conflicts
+    let barberSchedules = {};
+    let currentDate = new Date();
+    let selectedDate = null;
+    let selectedBarber = null;
+    
+    // Load barbers from database
+    async function loadBarbers() {
+      try {
+        const { data, error } = await supabaseClient
+          .from('barbers')
+          .select('*')
+          .eq('status', 'active');
+        
+        if (error) throw error;
+        
+        allBarbers = data || [];
+        console.log('Loaded barbers:', allBarbers);
+        return allBarbers;
+      } catch (err) {
+        console.error('Error loading barbers:', err);
+        showAlertModal('Failed to load barbers. Please refresh the page.', 'Error');
+        return [];
+      }
+    }
+    
+    // Initialize first person on page load
+    document.addEventListener('DOMContentLoaded', async () => {
+      console.log('Page loaded, initializing booking system...');
+      
+      // Load barbers first
+      await loadBarbers();
+      
+      // Check if we should restore previous booking data
+      const shouldRestore = localStorage.getItem('restoreBookingData');
+      const savedBookingData = localStorage.getItem('savedBookingData');
+      
+      if (shouldRestore === 'true' && savedBookingData) {
+        console.log('Restoring previous booking data...');
+        await restoreBookingData(JSON.parse(savedBookingData));
+        localStorage.removeItem('restoreBookingData');
+      } else {
+        // Add first person after barbers are loaded
+        if (allBarbers.length > 0) {
+          addPerson();
+          console.log('First person added');
+          // Load ratings and feedback for the first person
+          loadBarberDataForPerson(1);
+        } else {
+          showAlertModal('No barbers available. Please contact support.', 'Error');
+        }
+      }
+      
+      // Set up event listeners after DOM is ready
+      const addPersonTabBtn = document.getElementById('addPersonTabBtn');
+      if (addPersonTabBtn) {
+        addPersonTabBtn.addEventListener('click', function() {
+          console.log('Add person button clicked');
+          addPerson();
+          // Load ratings and feedback for the new person
+          loadBarberDataForPerson(peopleCount);
+        });
+        console.log('Add person tab button listener attached');
+      } else {
+        console.error('addPersonTabBtn not found in DOM');
+      }
+      
+      // Form submission handler
+      const bookingForm = document.getElementById('bookingForm');
+      if (bookingForm) {
+        bookingForm.addEventListener('submit', handleFormSubmit);
+        console.log('Form submit listener attached');
+      }
+    });
+    
+    // Save booking data to localStorage
+    function saveBookingDataToLocalStorage() {
+      const personCards = document.querySelectorAll('.person-card');
+      const bookingData = {
+        peopleCount: peopleCount,
+        persons: [],
+        selectedAddons: selectedAddons  // Save the addons object
+      };
+      
+      personCards.forEach(card => {
+        const personNum = card.dataset.personNumber;
+        const personData = {
+          personNumber: personNum,
+          name: card.querySelector('.person-name')?.value || '',
+          barberUsername: card.querySelector('.selected-barber')?.value || '',
+          barberName: card.querySelector('.selected-barber')?.dataset.barberName || '',
+          date: card.querySelector('.person-date')?.value || '',
+          hour: card.querySelector('.person-hour')?.value || '',
+          minute: card.querySelector('.person-minute')?.value || '',
+          service: card.querySelector('.person-service')?.value || '',
+          servicePrice: card.querySelector('.person-service-price')?.value || ''
+        };
+        
+        bookingData.persons.push(personData);
+      });
+      
+      localStorage.setItem('savedBookingData', JSON.stringify(bookingData));
+      console.log('Booking data saved to localStorage');
+      console.log('Saved selectedAddons:', selectedAddons);
+    }
+    
+    // Restore booking data from localStorage
+    async function restoreBookingData(bookingData) {
+      try {
+        console.log('=== RESTORE STARTED ===');
+        console.log('Booking data:', bookingData);
+        
+        // Restore selectedAddons if available
+        if (bookingData.selectedAddons) {
+          selectedAddons = bookingData.selectedAddons;
+          console.log('✓ selectedAddons restored:', selectedAddons);
+        }
+        
+        // Create the correct number of people
+        const existingCards = document.querySelectorAll('.person-card');
+        const currentPeopleCount = existingCards.length;
+        console.log('Existing people:', currentPeopleCount, 'Need:', bookingData.peopleCount);
+        
+        // Add people if needed
+        for (let i = currentPeopleCount; i < bookingData.peopleCount; i++) {
+          console.log('Adding person', i + 1);
+          addPerson();
+        }
+        
+        peopleCount = bookingData.peopleCount;
+        
+        // Wait for DOM to update
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        // Switch to Person 1 tab
+        switchToPersonTab(1);
+        
+        // Restore each person's data
+        for (const personData of bookingData.persons) {
+          const personNumber = personData.personNumber;
+          console.log(`\n=== RESTORING PERSON ${personNumber} ===`);
+          
+          const card = document.querySelector(`.person-card[data-person-number="${personNumber}"]`);
+          if (!card) {
+            console.error(`Card not found for person ${personNumber}!`);
+            continue;
+          }
+          
+          // 1. Restore name
+          const nameInput = card.querySelector('.person-name');
+          if (nameInput && personData.name) {
+            nameInput.value = personData.name;
+            console.log('✓ Name restored:', personData.name);
+          }
+          
+          // 2. Restore barber selection
+          if (personData.barberUsername && personData.barberName) {
+            console.log('Restoring barber:', personData.barberName);
+            const barber = allBarbers.find(b => b.username === personData.barberUsername);
+            if (!barber) {
+              console.error('Barber not found:', personData.barberUsername);
+              continue;
+            }
+            
+            // Hide barber grid, show selected display
+            const barberGrid = card.querySelector('.barber-grid');
+            const selectedDisplay = card.querySelector('.selected-barber-display');
+            if (barberGrid) barberGrid.style.display = 'none';
+            if (selectedDisplay) selectedDisplay.style.display = 'block';
+            console.log('✓ Barber UI updated');
+            
+            // Update selected barber display
+            const selectedImg = document.getElementById(`selectedBarberImg-${personNumber}`);
+            const selectedName = document.getElementById(`selectedBarberName-${personNumber}`);
+            if (selectedImg) selectedImg.src = barber.profile_image_url || 'images/User.png';
+            if (selectedName) selectedName.textContent = barber.name;
+            
+            // Store in hidden input
+            const hiddenInput = card.querySelector('.selected-barber');
+            if (hiddenInput) {
+              hiddenInput.value = personData.barberUsername;
+              hiddenInput.dataset.barberName = personData.barberName;
+              console.log('✓ Hidden input set:', hiddenInput.value);
+            }
+            
+            // Load ratings
+            loadBarberRatingsForSelected(personNumber, barber.username);
+            
+            // For Person 1, show calendar and set globals
+            if (personNumber === 1) {
+              console.log('Person 1 - Setting globals');
+              selectedBarber = personData.barberUsername;
+              console.log('✓ selectedBarber =', selectedBarber);
+              
+              // Set date global if available
+              if (personData.date) {
+                selectedDate = new Date(personData.date + 'T00:00:00');
+                console.log('✓ selectedDate =', selectedDate);
+              }
+              
+              const placeholder = document.getElementById('calendarPlaceholder-1');
+              const calendarContainer = document.getElementById('calendarContainer-1');
+              console.log('Calendar elements:', { placeholder: !!placeholder, container: !!calendarContainer });
+              
+              if (placeholder) {
+                placeholder.style.display = 'none';
+                console.log('✓ Hid placeholder');
+              }
+              if (calendarContainer) {
+                calendarContainer.style.display = 'block';
+                console.log('✓ Showed calendar container');
+              }
+              
+              // Render calendar
+              if (personData.date && personData.barberUsername) {
+                console.log('Rendering calendar...');
+                await renderCalendarForPerson(1, personData.barberUsername);
+                console.log('✓ Calendar rendered');
+                
+                // Restore date in input
+                const dateInput = card.querySelector('.person-date');
+                if (dateInput) {
+                  dateInput.value = personData.date;
+                  console.log('✓ Date input set:', personData.date);
+                }
+                
+                // Populate hours
+                await new Promise(resolve => setTimeout(resolve, 400));
+                console.log('Populating hours... selectedBarber:', selectedBarber, 'selectedDate:', selectedDate);
+                populateHoursForBarber();
+                console.log('✓ Hours populated');
+                
+                // Restore time
+                if (personData.hour && personData.minute) {
+                  await new Promise(resolve => setTimeout(resolve, 300));
+                  
+                  const hourSelect = card.querySelector('.person-hour');
+                  const minuteSelect = card.querySelector('.person-minute');
+                  
+                  if (hourSelect) {
+                    const availableHours = Array.from(hourSelect.options).map(o => o.value).filter(v => v);
+                    console.log('Available hours:', availableHours);
+                    console.log('Trying to set hour:', personData.hour);
+                    
+                    if (hourSelect.querySelector(`option[value="${personData.hour}"]`)) {
+                      hourSelect.value = personData.hour;
+                      console.log('✓ Hour set:', personData.hour);
+                    } else {
+                      console.error('Hour option not found:', personData.hour);
+                    }
+                  }
+                  
+                  if (minuteSelect) {
+                    minuteSelect.value = personData.minute;
+                    console.log('✓ Minute set:', personData.minute);
+                  }
+                }
+              }
+            } else {
+              // For other persons, just set the date
+              if (personData.date) {
+                const dateInput = card.querySelector('.person-date');
+                if (dateInput) {
+                  dateInput.value = personData.date;
+                  console.log('✓ Date set for person', personNumber);
+                }
+              }
+            }
+          }
+          
+          // 5. Restore service
+          if (personData.service && personData.servicePrice) {
+            console.log('Restoring service:', personData.service);
+            
+            const serviceInput = card.querySelector('.person-service');
+            const servicePriceInput = card.querySelector('.person-service-price');
+            if (serviceInput) serviceInput.value = personData.service;
+            if (servicePriceInput) servicePriceInput.value = personData.servicePrice;
+            
+            // Restore service display with addons
+            const personKey = String(personNumber);
+            const personAddons = selectedAddons[personKey] || { eyebrow: false, hairart: false };
+            let addonsText = [];
+            if (personAddons.eyebrow) addonsText.push('Eyebrow Shaving');
+            if (personAddons.hairart) addonsText.push('Hair Art');
+            
+            let serviceDisplayText = personData.service;
+            if (addonsText.length > 0) {
+              serviceDisplayText += ' + ' + addonsText.join(' + ');
+            }
+            
+            // Update display
+            const serviceBtnText = document.getElementById(`serviceBtnText-${personNumber}`);
+            const serviceDisplay = document.getElementById(`selectedServiceDisplay-${personNumber}`);
+            const serviceName = document.getElementById(`selectedServiceName-${personNumber}`);
+            const servicePrice = document.getElementById(`selectedServicePrice-${personNumber}`);
+            
+            if (serviceBtnText) serviceBtnText.textContent = serviceDisplayText;
+            if (serviceName) serviceName.textContent = serviceDisplayText;
+            if (servicePrice) servicePrice.textContent = `₱${parseFloat(personData.servicePrice).toFixed(2)}`;
+            if (serviceDisplay) serviceDisplay.style.display = 'block';
+            console.log('✓ Service restored with addons:', addonsText);
+          }
+        }
+        
+        // Final update
+        await new Promise(resolve => setTimeout(resolve, 300));
+        updateBookingSummary();
+        
+        console.log('=== RESTORE COMPLETED ===');
+      } catch (err) {
+        console.error('=== RESTORE ERROR ===');
+        console.error('Error details:', err);
+        console.error('Stack:', err.stack);
+      }
+    }
+    
+    // Load barber ratings for selected barber (used in restore)
+    async function loadBarberRatingsForSelected(personNumber, barberUsername) {
+      try {
+        const barber = allBarbers.find(b => b.username === barberUsername);
+        if (!barber) return;
+        
+        const { data: feedbackData, error: feedbackError } = await supabaseClient
+          .from('feedback')
+          .select('rating, comment')
+          .eq('barber_name', barber.name);
+        
+        const selectedStars = document.getElementById(`selectedBarberStars-${personNumber}`);
+        const selectedRating = document.getElementById(`selectedBarberRating-${personNumber}`);
+        
+        if (!feedbackError && feedbackData && feedbackData.length > 0) {
+          const ratings = feedbackData.map(f => f.rating).filter(r => r != null);
+          if (ratings.length > 0) {
+            const avgRating = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+            
+            if (selectedStars && selectedRating) {
+              const fullStars = Math.floor(avgRating);
+              const hasHalfStar = (avgRating % 1) >= 0.5;
+              let starsHTML = '★'.repeat(fullStars);
+              if (hasHalfStar) starsHTML += '★';
+              starsHTML += '☆'.repeat(5 - fullStars - (hasHalfStar ? 1 : 0));
+              
+              selectedStars.innerHTML = starsHTML;
+              selectedRating.textContent = `${avgRating} (${ratings.length} reviews)`;
+            }
+          }
+        }
+      } catch (error) {
+        console.error('Error loading barber ratings:', error);
+      }
+    }
+    
+    // Add person to booking
+    function addPerson() {
+      console.log('addPerson called, current count:', peopleCount);
+      peopleCount++;
+      
+      // Create person card
+      const personCard = createPersonCard(peopleCount);
+      document.getElementById('peopleContainer').appendChild(personCard);
+      console.log('Person', peopleCount, 'added to container');
+      
+      // Create person tab
+      createPersonTab(peopleCount);
+      
+      // Switch to new person tab
+      switchToPersonTab(peopleCount);
+      
+      // Disable add button if max persons reached (e.g., 5 people max)
+      if (peopleCount >= 5) {
+        document.getElementById('addPersonTabBtn').disabled = true;
+      }
+      
+      updateBookingSummary();
+    }
+    
+    // Create person tab
+    function createPersonTab(personNumber) {
+      const tabsContainer = document.getElementById('personTabs');
+      const tab = document.createElement('div');
+      tab.className = 'person-tab-wrapper';
+      tab.id = `personTabWrapper-${personNumber}`;
+      
+      const isFirstPerson = personNumber === 1;
+      
+      // Generate tab label
+      let tabLabel;
+      if (personNumber === 1) {
+        tabLabel = 'You';
+      } else {
+        tabLabel = `Companion ${personNumber - 1}`;
+      }
+      
+      tab.innerHTML = `
+        <button type="button" class="person-tab ${personNumber === 1 ? 'active' : ''}" 
+                id="personTab-${personNumber}" 
+                data-person="${personNumber}">
+          ${tabLabel}
+        </button>
+        ${!isFirstPerson ? `<button type="button" class="remove-tab-btn" onclick="removePerson(${personNumber})" title="Remove Person">&times;</button>` : ''}
+      `;
+      
+      const tabButton = tab.querySelector('.person-tab');
+      tabButton.onclick = () => switchToPersonTab(personNumber);
+      
+      tabsContainer.appendChild(tab);
+    }
+    
+    // Switch to person tab
+    function switchToPersonTab(personNumber) {
+      // Update tab active states
+      document.querySelectorAll('.person-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      
+      const activeTab = document.getElementById(`personTab-${personNumber}`);
+      if (activeTab) activeTab.classList.add('active');
+      
+      // Hide all person cards
+      document.querySelectorAll('.person-card').forEach(card => {
+        card.style.display = 'none';
+      });
+      
+      // Show selected person card
+      const selectedCard = document.getElementById(`person-${personNumber}`);
+      if (selectedCard) selectedCard.style.display = 'block';
+    }
+    
+    // Load barber ratings and feedback for a specific person card
+    async function loadBarberDataForPerson(personNumber) {
+      for (let i = 0; i < allBarbers.length; i++) {
+        const barber = allBarbers[i];
+        const barberNum = i + 1;
+        
+        // Load ratings
+        try {
+          const { data: feedbackData, error: feedbackError } = await supabaseClient
+            .from('feedback')
+            .select('rating')
+            .eq('barber_name', barber.name);
+          
+          if (!feedbackError && feedbackData && feedbackData.length > 0) {
+            const ratings = feedbackData.map(f => f.rating).filter(r => r != null);
+            if (ratings.length > 0) {
+              const avgRating = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+              const starsElement = document.getElementById(`person${personNumber}-barber${barberNum}-stars`);
+              const ratingElement = document.getElementById(`person${personNumber}-barber${barberNum}-rating`);
+              
+              if (starsElement && ratingElement) {
+                const fullStars = Math.floor(avgRating);
+                const hasHalfStar = (avgRating % 1) >= 0.5;
+                let starsHTML = '★'.repeat(fullStars);
+                if (hasHalfStar) starsHTML += '★';
+                starsHTML += '☆'.repeat(5 - fullStars - (hasHalfStar ? 1 : 0));
+                
+                starsElement.innerHTML = starsHTML;
+                ratingElement.textContent = `${avgRating} (${ratings.length} reviews)`;
+              }
+            } else {
+              // No ratings - set empty stars
+              const starsElement = document.getElementById(`person${personNumber}-barber${barberNum}-stars`);
+              const ratingElement = document.getElementById(`person${personNumber}-barber${barberNum}-rating`);
+              if (starsElement && ratingElement) {
+                starsElement.innerHTML = '☆☆☆☆☆';
+                ratingElement.textContent = 'No ratings yet';
+              }
+            }
+          } else {
+            // No feedback data - set empty stars
+            const starsElement = document.getElementById(`person${personNumber}-barber${barberNum}-stars`);
+            const ratingElement = document.getElementById(`person${personNumber}-barber${barberNum}-rating`);
+            if (starsElement && ratingElement) {
+              starsElement.innerHTML = '☆☆☆☆☆';
+              ratingElement.textContent = 'No ratings yet';
+            }
+          }
+        } catch (err) {
+          console.error(`Error loading ratings for ${barber.name}:`, err);
+        }
+        
+        // Load highlighted feedback
+        try {
+          const { data: highlightData, error: highlightError } = await supabaseClient
+            .from('feedback')
+            .select('comment, created_at')
+            .eq('barber_name', barber.name)
+            .eq('is_highlighted', true)
+            .order('created_at', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          
+          const highlightElement = document.getElementById(`person${personNumber}-barber${barberNum}-highlight`);
+          
+          if (highlightElement) {
+            if (!highlightError && highlightData && highlightData.comment) {
+              highlightElement.textContent = `"${highlightData.comment}"`;
+            } else {
+              highlightElement.textContent = 'No feedback yet';
+            }
+          }
+        } catch (err) {
+          console.error(`Error loading feedback for ${barber.name}:`, err);
+        }
+      }
+    }
+    
+    // Create person card HTML
+    function createPersonCard(personNumber) {
+      const card = document.createElement('div');
+      card.className = 'person-card';
+      card.id = `person-${personNumber}`;
+      card.dataset.personNumber = personNumber;
+      
+      const isFirstPerson = personNumber === 1;
+      // Generate person label
+      let personLabel;
+      if (personNumber === 1) {
+        personLabel = 'You';
+      } else {
+        personLabel = `Companion ${personNumber - 1}`;
+      }
+      
+      // Get logged-in customer name for Person 1
+      const customerName = isFirstPerson ? (localStorage.getItem('customerName') || localStorage.getItem('userName') || '') : '';
+      
+      card.innerHTML = `
+        <div class="person-form-group">
+          <label>Customer Name: *</label>
+          <input type="text" 
+                 class="person-name" 
+                 data-person="${personNumber}" 
+                 placeholder="Enter Customer Name" 
+                 value="${customerName}"
+                 ${isFirstPerson ? 'readonly style="background-color: #f5f5f5; cursor: not-allowed;"' : ''}
+                 required
+                 onchange="updateBookingSummary()">
+        </div>
+        
+        <div class="person-form-group">
+          <label>Select Barber: *</label>
+          
+          <!-- Selected Barber Display (when one is selected) -->
+          <div class="selected-barber-display" id="selectedBarberDisplay-${personNumber}" style="display: none;">
+            <div class="selected-barber-card">
+              <div class="selected-barber-image">
+                <img id="selectedBarberImg-${personNumber}" src="" alt="">
+              </div>
+              <div class="selected-barber-info">
+                <h3 id="selectedBarberName-${personNumber}"></h3>
+                <div class="star-rating">
+                  <span class="stars" id="selectedBarberStars-${personNumber}">☆☆☆☆☆</span>
+                  <span class="rating-text" id="selectedBarberRating-${personNumber}">No ratings yet</span>
+                </div>
+              </div>
+              <button type="button" class="change-barber-btn" onclick="changeBarberForPerson(${personNumber})">
+                &times;
+              </button>
+            </div>
+          </div>
+          
+          <!-- Barber Grid (initially visible, hidden when one is selected) -->
+          <div class="barber-grid" id="barberGrid-${personNumber}">
+            ${allBarbers.map((barber, index) => {
+              const barberNum = index + 1;
+              const imgSrc = barber.profile_image_url || 'images/User.png';
+              
+              return `
+              <div class="barber-card" 
+                   data-barber="${barber.username}"
+                   data-barber-name="${barber.name}"
+                   data-barber-img="${imgSrc}"
+                   data-person="${personNumber}"
+                   onclick="selectBarberForPerson(${personNumber}, '${barber.username}', '${barber.name}', '${imgSrc}', event)">
+                <div class="barber-image-section">
+                  <img src="${imgSrc}" alt="${barber.name}" class="barber-img">
+                </div>
+                <div class="barber-info-section">
+                  <h3 class="barber-name">${barber.name}</h3>
+                  <div class="star-rating">
+                    <span class="stars" id="person${personNumber}-barber${barberNum}-stars">☆☆☆☆☆</span>
+                    <span class="rating-text" id="person${personNumber}-barber${barberNum}-rating">No ratings yet</span>
+                  </div>
+                  <div class="feedback-highlight-inline">
+                    <span id="person${personNumber}-barber${barberNum}-highlight">Loading...</span>
+                  </div>
+                </div>
+              </div>
+              `;
+            }).join('')}
+          </div>
+          <input type="hidden" class="selected-barber" data-person="${personNumber}">
+        </div>
+        
+        ${personNumber === 1 ? `
+        <div class="person-form-group">
+          <label>Select Date: *</label>
+          <div class="calendar-placeholder" id="calendarPlaceholder-${personNumber}" style="padding: 20px; text-align: center; color: #999; background: #f9f9f9; border-radius: 8px; margin-top: 10px;">
+            Please select a barber first to view available dates
+          </div>
+          <div class="calendar-container" id="calendarContainer-${personNumber}" style="display: none;">
+            <div class="calendar-header">
+              <button type="button" class="calendar-nav-btn" onclick="changeMonth(${personNumber}, -1)">&lt;</button>
+              <span class="calendar-month-year" id="calendarMonthYear-${personNumber}"></span>
+              <button type="button" class="calendar-nav-btn" onclick="changeMonth(${personNumber}, 1)">&gt;</button>
+            </div>
+            <div class="calendar-weekdays">
+              <div>Sun</div>
+              <div>Mon</div>
+              <div>Tue</div>
+              <div>Wed</div>
+              <div>Thu</div>
+              <div>Fri</div>
+              <div>Sat</div>
+            </div>
+            <div class="calendar-days" id="calendarDays-${personNumber}"></div>
+            <div class="calendar-legend">
+              <div class="legend-item">
+                <span class="legend-box barber-unavailable"></span>
+                <span>Barber Unavailable</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-box fully-booked"></span>
+                <span>Fully Booked</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-box almost-full"></span>
+                <span>Almost Full</span>
+              </div>
+            </div>
+          </div>
+          <input type="hidden" class="person-date" data-person="${personNumber}">
+        </div>
+        ` : `
+        <div class="person-form-group">
+          <label>Date: *</label>
+          <div class="synced-date-display" id="syncedDateDisplay-${personNumber}">
+            <p style="padding: 15px; background: #e8f4f8; border-radius: 8px; text-align: center; color: #0066cc; margin: 0;">
+              &#x21bb; Same date as You
+            </p>
+          </div>
+          <input type="hidden" class="person-date" data-person="${personNumber}">
+        </div>
+        `}
+        
+        <div class="person-form-group">
+          <label>Select Time: *</label>
+          <div class="time-select-inline">
+            <select class="person-hour" data-person="${personNumber}" onchange="updateAvailableMinutes(${personNumber}); onTimeChanged(${personNumber}); updateBookingSummary();">
+              <option value="">Hour</option>
+            </select>
+            <select class="person-minute" data-person="${personNumber}" onchange="onTimeChanged(${personNumber}); updateBookingSummary();">
+              <option value="00">:00</option>
+              <option value="30">:30</option>
+            </select>
+          </div>
+        </div>
+        
+        <div class="person-form-group">
+          <label>Service: *</label>
+          <button type="button" class="select-service-btn" onclick="openServiceModal(${personNumber})" id="serviceBtn-${personNumber}">
+            <span class="service-btn-text" id="serviceBtnText-${personNumber}">Select Service</span>
+            <span class="service-btn-arrow">&#9660;</span>
+          </button>
+          <div class="selected-service-display" id="selectedServiceDisplay-${personNumber}" style="display: none; margin-top: 12px; padding: 15px; background: #f0f8ff; border-left: 4px solid #1c1c1c; border-radius: 6px;">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div>
+                <div style="font-weight: 600; font-size: 15px; color: #333; margin-bottom: 4px;" id="selectedServiceName-${personNumber}"></div>
+                <div style="font-size: 13px; color: #666;" id="selectedServiceDesc-${personNumber}"></div>
+              </div>
+              <div style="text-align: right; display: flex; align-items: center; gap: 8px; justify-content: flex-end;">
+                <div style="font-weight: 700; font-size: 18px; color: #1c1c1c;" id="selectedServicePrice-${personNumber}"></div>
+                <button type="button" onclick="openServiceModal(${personNumber})" style="padding: 0; background: none; border: none; color: #666; cursor: pointer; font-size: 16px;">&#9660;</button>
+              </div>
+            </div>
+          </div>
+          <input type="hidden" class="person-service" data-person="${personNumber}">
+          <input type="hidden" class="person-service-price" data-person="${personNumber}" value="350">
+        </div>
+        
+        <div class="person-form-group">
+          <div class="student-id-upload-box" id="studentIdBox-${personNumber}" style="display: none;">
+            <label>Upload Student ID: * <span style="font-size: 13px; color: #666;">(Required for Student Haircut)</span></label>
+            <input type="file" 
+                   class="student-id-file" 
+                   data-person="${personNumber}" 
+                   accept="image/*"
+                   onchange="previewStudentId(${personNumber}, event)">
+            <div class="image-preview-small" id="studentIdPreview-${personNumber}" style="display: none;">
+              <img id="studentIdImg-${personNumber}" src="" alt="Student ID">
+              <button type="button" class="remove-image-btn" onclick="removeStudentId(${personNumber})">&times;</button>
+            </div>
+          </div>
+        </div>
+      `;
+      
+      return card;
+    }
+    
+    // Select barber for specific person
+    async function selectBarberForPerson(personNumber, barberUsername, barberName, barberImg, event) {
+      console.log(`selectBarberForPerson called: Person ${personNumber}, Barber: ${barberName} (${barberUsername})`);
+      
+      // For Person 2+, check if Person 1 has selected a date and validate barber availability
+      if (personNumber > 1) {
+        const person1DateInput = document.querySelector('.person-date[data-person="1"]');
+        const person1Date = person1DateInput ? person1DateInput.value : null;
+        
+        if (!person1Date) {
+          showAlertModal('Please select a date for yourself first before adding companions.', 'Date Required');
+          return;
+        }
+        
+        // Check if selected barber is available on Person 1's date
+        const isAvailable = await checkBarberAvailability(barberUsername, barberName, person1Date);
+        if (!isAvailable) {
+          showAlertModal(
+            `${barberName} is not available on ${formatDateDisplay(person1Date)}. Please choose a different barber or change your booking date.`,
+            'Barber Unavailable'
+          );
+          return;
+        }
+        
+        // Sync the date from Person 1
+        const personDateInput = document.querySelector(`.person-date[data-person="${personNumber}"]`);
+        if (personDateInput) {
+          personDateInput.value = person1Date;
+        }
+      }
+      
+      // Remove selection from all barber cards for this person
+      document.querySelectorAll(`#barberGrid-${personNumber} .barber-card`).forEach(card => {
+        card.classList.remove('selected');
+      });
+      
+      // Add selection to clicked barber
+      event.target.closest('.barber-card').classList.add('selected');
+      
+      // Store selected barber
+      const hiddenInput = document.querySelector(`.selected-barber[data-person="${personNumber}"]`);
+      hiddenInput.value = barberUsername;
+      hiddenInput.dataset.barberName = barberName;
+      
+      console.log(`Stored barber for person ${personNumber}:`, hiddenInput.value, hiddenInput.dataset.barberName);
+      
+      // Hide barber grid and show selected barber display
+      const barberGrid = document.getElementById(`barberGrid-${personNumber}`);
+      const selectedDisplay = document.getElementById(`selectedBarberDisplay-${personNumber}`);
+      
+      if (barberGrid) barberGrid.style.display = 'none';
+      if (selectedDisplay) {
+        selectedDisplay.style.display = 'block';
+        
+        // Update selected barber info
+        const imgEl = document.getElementById(`selectedBarberImg-${personNumber}`);
+        const nameEl = document.getElementById(`selectedBarberName-${personNumber}`);
+        
+        if (imgEl) imgEl.src = barberImg || 'images/User.png';
+        if (nameEl) nameEl.textContent = barberName;
+        
+        // Copy rating info if available
+        const selectedCard = event.target.closest('.barber-card');
+        if (selectedCard) {
+          const stars = selectedCard.querySelector('.stars').innerHTML;
+          const rating = selectedCard.querySelector('.rating-text').textContent;
+          
+          const starsEl = document.getElementById(`selectedBarberStars-${personNumber}`);
+          const ratingEl = document.getElementById(`selectedBarberRating-${personNumber}`);
+          
+          if (starsEl) starsEl.innerHTML = stars;
+          if (ratingEl) ratingEl.textContent = rating;
+        }
+      }
+      
+      // Only show calendar for Person 1
+      if (personNumber === 1) {
+        const placeholder = document.getElementById(`calendarPlaceholder-${personNumber}`);
+        const calendarContainer = document.getElementById(`calendarContainer-${personNumber}`);
+        if (placeholder) placeholder.style.display = 'none';
+        if (calendarContainer) calendarContainer.style.display = 'block';
+        
+        // Render calendar for this person with selected barber
+        renderCalendarForPerson(personNumber, barberUsername);
+      }
+      
+      // Update available times
+      updateAvailableTimes(personNumber);
+      updateBookingSummary();
+    }
+    
+    // Check if barber is available on a specific date
+    async function checkBarberAvailability(barberUsername, barberName, dateStr) {
+      try {
+        // Get barber details
+        const { data: barber } = await supabaseClient
+          .from('barbers')
+          .select('schedule')
+          .eq('username', barberUsername)
+          .single();
+        
+        if (!barber) return false;
+        
+        // Parse schedule
+        let barberSchedule = null;
+        if (typeof barber.schedule === 'string') {
+          try {
+            barberSchedule = JSON.parse(barber.schedule);
+          } catch (e) {
+            barberSchedule = barber.schedule;
+          }
+        } else {
+          barberSchedule = barber.schedule;
+        }
+        
+        // Check if barber works on this day of week
+        const date = new Date(dateStr + 'T00:00:00');
+        const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][date.getDay()];
+        
+        if (barberSchedule) {
+          if (barberSchedule[dayOfWeek]) {
+            const daySchedule = barberSchedule[dayOfWeek];
+            if (typeof daySchedule === 'string') {
+              const dayScheduleLower = daySchedule.toLowerCase().trim();
+              if (dayScheduleLower === 'off' || dayScheduleLower === 'rest' || dayScheduleLower === '') {
+                return false;
+              }
+            }
+          } else {
+            // Day not in schedule means barber doesn't work that day
+            return false;
+          }
+        }
+        
+        // Check for leave on this date
+        const { data: leaves } = await supabaseClient
+          .from('leaves')
+          .select('*')
+          .eq('barber_name', barberName)
+          .eq('leave_date', dateStr);
+        
+        if (leaves && leaves.length > 0) {
+          return false;
+        }
+        
+        return true;
+      } catch (error) {
+        console.error('Error checking barber availability:', error);
+        return false;
+      }
+    }
+    
+    // Format date for display
+    function formatDateDisplay(dateStr) {
+      const date = new Date(dateStr + 'T00:00:00');
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      return date.toLocaleDateString('en-US', options);
+    }
+    
+    // Change barber for person (show barber grid again)
+    function changeBarberForPerson(personNumber) {
+      const barberGrid = document.getElementById(`barberGrid-${personNumber}`);
+      const selectedDisplay = document.getElementById(`selectedBarberDisplay-${personNumber}`);
+      
+      if (barberGrid) barberGrid.style.display = 'grid';
+      if (selectedDisplay) selectedDisplay.style.display = 'none';
+      
+      // Clear selection
+      const hiddenInput = document.querySelector(`.selected-barber[data-person="${personNumber}"]`);
+      if (hiddenInput) {
+        hiddenInput.value = '';
+        hiddenInput.dataset.barberName = '';
+      }
+      
+      // Hide calendar
+      const calendarContainer = document.getElementById(`calendarContainer-${personNumber}`);
+      const placeholder = document.getElementById(`calendarPlaceholder-${personNumber}`);
+      if (calendarContainer) calendarContainer.style.display = 'none';
+      if (placeholder) placeholder.style.display = 'block';
+      
+      // Clear selected class from all cards
+      document.querySelectorAll(`#barberGrid-${personNumber} .barber-card`).forEach(card => {
+        card.classList.remove('selected');
+      });
+      
+      updateBookingSummary();
+    }
+    
+    // Track current month for each person's calendar
+    const personCalendarDates = {};
+    
+    // Change month for person's calendar
+    function changeMonth(personNumber, direction) {
+      if (!personCalendarDates[personNumber]) {
+        personCalendarDates[personNumber] = new Date();
+      }
+      
+      const currentMonth = personCalendarDates[personNumber].getMonth();
+      personCalendarDates[personNumber].setMonth(currentMonth + direction);
+      
+      const barberInput = document.querySelector(`.selected-barber[data-person="${personNumber}"]`);
+      if (barberInput && barberInput.value) {
+        renderCalendarForPerson(personNumber, barberInput.value);
+      }
+    }
+    
+    // Render calendar for a specific person
+    async function renderCalendarForPerson(personNumber, barberUsername) {
+      const monthYearEl = document.getElementById(`calendarMonthYear-${personNumber}`);
+      const daysContainer = document.getElementById(`calendarDays-${personNumber}`);
+      
+      if (!monthYearEl || !daysContainer) return;
+      
+      // Initialize calendar date if not set
+      if (!personCalendarDates[personNumber]) {
+        personCalendarDates[personNumber] = new Date();
+      }
+      
+      const currentDate = personCalendarDates[personNumber];
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      // Set header
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+      monthYearEl.textContent = `${monthNames[month]} ${year}`;
+      
+      // Clear days
+      daysContainer.innerHTML = '';
+      
+      // Get first day of month and number of days
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      
+      // Get barber's schedule and appointments
+      const barber = allBarbers.find(b => b.username === barberUsername);
+      if (!barber) return;
+      
+      // Get barber's schedule
+      let barberSchedule = null;
+      if (barber.schedule) {
+        if (typeof barber.schedule === 'string') {
+          try {
+            barberSchedule = JSON.parse(barber.schedule);
+          } catch (e) {
+            console.error('Error parsing barber schedule:', e);
+          }
+        } else {
+          barberSchedule = barber.schedule;
+        }
+      }
+      
+      // Fetch barber's leave days and appointments for this month
+      const startDate = new Date(year, month, 1);
+      const endDate = new Date(year, month + 1, 0);
+      
+      const { data: leaveDays } = await supabaseClient
+        .from('leaves')
+        .select('*')
+        .eq('barber_name', barber.name)
+        .gte('leave_date', startDate.toISOString().split('T')[0])
+        .lte('leave_date', endDate.toISOString().split('T')[0]);
+      
+      const { data: appointments } = await supabaseClient
+        .from('appointments')
+        .select('date, time')
+        .eq('barber', barber.name)
+        .gte('date', startDate.toISOString().split('T')[0])
+        .lte('date', endDate.toISOString().split('T')[0]);
+      
+      // Create map of leave days
+      const leaveDaysSet = new Set(leaveDays?.map(l => l.leave_date) || []);
+      
+      // Count appointments per day
+      const appointmentCounts = {};
+      appointments?.forEach(apt => {
+        appointmentCounts[apt.date] = (appointmentCounts[apt.date] || 0) + 1;
+      });
+      
+      // Add empty cells for days before month starts
+      for (let i = 0; i < firstDay; i++) {
+        const emptyDay = document.createElement('div');
+        emptyDay.className = 'calendar-day empty';
+        daysContainer.appendChild(emptyDay);
+      }
+      
+      // Add days of the month
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dayDate = new Date(year, month, day);
+        dayDate.setHours(0, 0, 0, 0);
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        
+        const dayElement = document.createElement('div');
+        dayElement.className = 'calendar-day';
+        dayElement.textContent = day;
+        
+        // Get day of week for schedule check
+        const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][dayDate.getDay()];
+        
+        // Disable past dates
+        const now = new Date();
+        const currentHour = now.getHours();
+        const closingHour = 21; // 9 PM
+        
+        // Disable if date is in the past
+        // OR if date is today and current time is past closing time
+        if (dayDate < today || (dayDate.getTime() === today.getTime() && currentHour >= closingHour)) {
+          dayElement.classList.add('disabled');
+        } else {
+          // Mark today
+          if (dayDate.getTime() === today.getTime()) {
+            dayElement.classList.add('today');
+          }
+          
+          // Check if barber works on this day of the week
+          let barberWorksThisDay = true;
+          if (barberSchedule) {
+            // If schedule exists, check the specific day
+            if (barberSchedule[dayOfWeek]) {
+              const daySchedule = barberSchedule[dayOfWeek];
+              // Check if it's a rest day or off day
+              if (daySchedule.start === 'Off' || daySchedule.end === 'Off' || 
+                  daySchedule.start === 'REST' || daySchedule.end === 'REST' ||
+                  daySchedule.start === 'off' || daySchedule.end === 'off' ||
+                  daySchedule.start === 'rest' || daySchedule.end === 'rest' ||
+                  !daySchedule.start || !daySchedule.end) {
+                barberWorksThisDay = false;
+              }
+            } else {
+              // Day not in schedule means barber doesn't work this day
+              barberWorksThisDay = false;
+            }
+          }
+          
+          if (!barberWorksThisDay) {
+            dayElement.classList.add('barber-unavailable');
+            dayElement.classList.add('disabled');
+          }
+          // Check if barber is on leave
+          else if (leaveDaysSet.has(dateStr)) {
+            dayElement.classList.add('barber-unavailable');
+            dayElement.classList.add('disabled');
+          } else {
+            // Check booking status (assuming max 10 appointments per day)
+            const count = appointmentCounts[dateStr] || 0;
+            if (count >= 10) {
+              dayElement.classList.add('fully-booked');
+              dayElement.classList.add('disabled');
+            } else if (count >= 7) {
+              dayElement.classList.add('almost-full');
+            }
+            
+            // Add click handler only for available dates
+            if (count < 10) {
+              dayElement.addEventListener('click', () => selectDateForPerson(personNumber, dayDate, dateStr));
+            }
+          }
+        }
+        
+        daysContainer.appendChild(dayElement);
+      }
+    }
+    
+    // Select date for a specific person
+    function selectDateForPerson(personNumber, date, dateStr) {
+      // Update hidden input
+      const dateInput = document.querySelector(`.person-date[data-person="${personNumber}"]`);
+      if (dateInput) {
+        dateInput.value = dateStr;
+      }
+      
+      // Update visual selection
+      const daysContainer = document.getElementById(`calendarDays-${personNumber}`);
+      if (daysContainer) {
+        daysContainer.querySelectorAll('.calendar-day').forEach(el => el.classList.remove('selected'));
+        event.target.classList.add('selected');
+      }
+      
+      // If first person (You) selected a date, sync to all companions
+      if (personNumber === 1) {
+        syncDateToAllPersons(dateStr);
+      }
+      
+      // Update available times and booking summary
+      updateAvailableTimes(personNumber);
+      updateBookingSummary();
+    }
+    
+    // Sync date from first person (You) to all companions
+    function syncDateToAllPersons(dateStr) {
+      for (let i = 2; i <= peopleCount; i++) {
+        const personDateInput = document.querySelector(`.person-date[data-person="${i}"]`);
+        if (personDateInput) {
+          personDateInput.value = dateStr;
+        }
+        
+        // Update available times for each person
+        updateAvailableTimes(i);
+      }
+    }
+    
+    // When someone changes their time, update available times for others with the same barber
+    function onTimeChanged(personNumber) {
+      const barberInput = document.querySelector(`.selected-barber[data-person="${personNumber}"]`);
+      if (!barberInput || !barberInput.value) return;
+      
+      const currentBarber = barberInput.value;
+      
+      // Refresh available times for all other persons with the same barber
+      for (let i = 1; i <= peopleCount; i++) {
+        if (i === personNumber) continue; // Skip current person
+        
+        const otherBarberInput = document.querySelector(`.selected-barber[data-person="${i}"]`);
+        if (otherBarberInput && otherBarberInput.value === currentBarber) {
+          updateAvailableTimes(i);
+        }
+      }
+    }
+    
+    // Update available times based on barber and date selection
+    async function updateAvailableTimes(personNumber) {
+      const barberInput = document.querySelector(`.selected-barber[data-person="${personNumber}"]`);
+      const dateInput = document.querySelector(`.person-date[data-person="${personNumber}"]`);
+      const hourSelect = document.querySelector(`.person-hour[data-person="${personNumber}"]`);
+      
+      if (!barberInput || !barberInput.value || !dateInput || !dateInput.value) {
+        return;
+      }
+      
+      const barberUsername = barberInput.value;
+      const barberName = barberInput.dataset.barberName;
+      const selectedDate = dateInput.value;
+      
+      // Get barber info
+      const barber = allBarbers.find(b => b.username === barberUsername);
+      if (!barber) return;
+      
+      // Get barber's schedule
+      let barberSchedule = null;
+      if (barber.schedule) {
+        if (typeof barber.schedule === 'string') {
+          try {
+            barberSchedule = JSON.parse(barber.schedule);
+          } catch (e) {
+            console.error('Error parsing barber schedule:', e);
+          }
+        } else {
+          barberSchedule = barber.schedule;
+        }
+      }
+      
+      // Get day of week for the selected date
+      const selectedDateObj = new Date(selectedDate + 'T00:00:00');
+      const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][selectedDateObj.getDay()];
+      
+      // Get working hours for this day
+      let startHour = 10; // default
+      let endHour = 21; // default
+      
+      if (barberSchedule && barberSchedule[dayOfWeek]) {
+        const daySchedule = barberSchedule[dayOfWeek];
+        if (daySchedule.start && daySchedule.end && daySchedule.start !== 'Off' && daySchedule.end !== 'Off') {
+          // Parse time strings like "10:00AM" or "9:00PM"
+          const startTime = daySchedule.start.toUpperCase();
+          const endTime = daySchedule.end.toUpperCase();
+          
+          // Extract hours
+          const startMatch = startTime.match(/(\d+):(\d+)(AM|PM)/);
+          const endMatch = endTime.match(/(\d+):(\d+)(AM|PM)/);
+          
+          if (startMatch) {
+            let hour = parseInt(startMatch[1]);
+            if (startMatch[3] === 'PM' && hour !== 12) hour += 12;
+            if (startMatch[3] === 'AM' && hour === 12) hour = 0;
+            startHour = hour;
+          }
+          
+          if (endMatch) {
+            let hour = parseInt(endMatch[1]);
+            if (endMatch[3] === 'PM' && hour !== 12) hour += 12;
+            if (endMatch[3] === 'AM' && hour === 12) hour = 0;
+            endHour = hour;
+          }
+        }
+      }
+      
+      // Fetch booked times for this barber on this date
+      try {
+        const { data, error } = await supabaseClient
+          .from('appointments')
+          .select('appointment_time')
+          .eq('barber_name', barberName)
+          .eq('appointment_date', selectedDate)
+          .in('status', ['pending', 'confirmed']);
+        
+        if (error) throw error;
+        
+        const bookedTimes = data.map(apt => apt.appointment_time);
+        
+        // Also exclude times already selected by other people in this booking for the same barber
+        const otherPersonsWithSameBarber = [];
+        for (let i = 1; i <= peopleCount; i++) {
+          if (i === personNumber) continue; // Skip current person
+          
+          const otherBarberInput = document.querySelector(`.selected-barber[data-person="${i}"]`);
+          if (otherBarberInput && otherBarberInput.value === barberUsername) {
+            const otherHourSelect = document.querySelector(`.person-hour[data-person="${i}"]`);
+            const otherMinuteSelect = document.querySelector(`.person-minute[data-person="${i}"]`);
+            
+            if (otherHourSelect && otherMinuteSelect && otherHourSelect.value && otherMinuteSelect.value) {
+              const hour = String(otherHourSelect.value).padStart(2, '0');
+              const minute = otherMinuteSelect.value;
+              const timeStr = `${hour}:${minute}:00`;
+              bookedTimes.push(timeStr);
+            }
+          }
+        }
+        
+        // Save current selection before regenerating dropdown
+        const currentHourValue = hourSelect.value;
+        
+        // Populate hour dropdown with barber's working hours
+        hourSelect.innerHTML = '<option value="">Hour</option>';
+        
+        // Check if selected date is today - if so, only show future hours (with 2-hour buffer)
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const isToday = selectedDateObj.getTime() === today.getTime();
+        const currentHour = now.getHours();
+        const currentMinute = now.getMinutes();
+        
+        // Calculate minimum hour (current hour + 2 for same-day bookings)
+        const minHour = isToday ? currentHour + 2 : 0;
+        
+        for (let h = startHour; h <= endHour; h++) {
+          // Skip hours within next 2 hours for same-day bookings
+          if (isToday && h < minHour) continue;
+          // If exactly at the 2-hour mark, check minutes
+          if (isToday && h === minHour && currentMinute > 0) continue;
+          const timeStr = `${String(h).padStart(2, '0')}:00:00`;
+          const timeStr30 = `${String(h).padStart(2, '0')}:30:00`;
+          
+          // Check if both :00 and :30 slots are available
+          const slot00Available = !bookedTimes.includes(timeStr);
+          const slot30Available = !bookedTimes.includes(timeStr30);
+          
+          if (slot00Available || slot30Available) {
+            const opt = document.createElement('option');
+            opt.value = h;
+            opt.textContent = (h < 12 ? h : (h === 12 ? 12 : h - 12)) + (h < 12 ? " AM" : " PM");
+            hourSelect.appendChild(opt);
+          }
+        }
+        
+        // Restore previous selection if it's still available
+        if (currentHourValue) {
+          const optionExists = Array.from(hourSelect.options).some(opt => opt.value === currentHourValue);
+          if (optionExists) {
+            hourSelect.value = currentHourValue;
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching available times:', err);
+      }
+    }
+    
+    // Update available minutes based on selected hour
+    async function updateAvailableMinutes(personNumber) {
+      const barberInput = document.querySelector(`.selected-barber[data-person="${personNumber}"]`);
+      const dateInput = document.querySelector(`.person-date[data-person="${personNumber}"]`);
+      const hourSelect = document.querySelector(`.person-hour[data-person="${personNumber}"]`);
+      const minuteSelect = document.querySelector(`.person-minute[data-person="${personNumber}"]`);
+      
+      if (!barberInput || !barberInput.value || !dateInput || !dateInput.value || !hourSelect || !hourSelect.value) {
+        return;
+      }
+      
+      const barberUsername = barberInput.value;
+      const barberName = barberInput.dataset.barberName;
+      const selectedDate = dateInput.value;
+      const selectedHour = hourSelect.value;
+      
+      try {
+        // Fetch booked times for this barber on this date
+        const { data, error } = await supabaseClient
+          .from('appointments')
+          .select('appointment_time')
+          .eq('barber_name', barberName)
+          .eq('appointment_date', selectedDate)
+          .in('status', ['pending', 'confirmed']);
+        
+        if (error) throw error;
+        
+        const bookedTimes = data.map(apt => apt.appointment_time);
+        
+        // Also exclude times already selected by other people in this booking for the same barber
+        for (let i = 1; i <= peopleCount; i++) {
+          if (i === personNumber) continue; // Skip current person
+          
+          const otherBarberInput = document.querySelector(`.selected-barber[data-person="${i}"]`);
+          if (otherBarberInput && otherBarberInput.value === barberUsername) {
+            const otherHourSelect = document.querySelector(`.person-hour[data-person="${i}"]`);
+            const otherMinuteSelect = document.querySelector(`.person-minute[data-person="${i}"]`);
+            
+            if (otherHourSelect && otherMinuteSelect && otherHourSelect.value && otherMinuteSelect.value) {
+              const hour = String(otherHourSelect.value).padStart(2, '0');
+              const minute = otherMinuteSelect.value;
+              const timeStr = `${hour}:${minute}:00`;
+              bookedTimes.push(timeStr);
+            }
+          }
+        }
+        
+        // Check which minute slots are available
+        const hour = String(selectedHour).padStart(2, '0');
+        const time00 = `${hour}:00:00`;
+        const time30 = `${hour}:30:00`;
+        
+        const is00Available = !bookedTimes.includes(time00);
+        const is30Available = !bookedTimes.includes(time30);
+        
+        // Save current selection before regenerating dropdown
+        const currentMinuteValue = minuteSelect.value;
+        
+        // Update minute dropdown
+        minuteSelect.innerHTML = '';
+        
+        // Check if selected date is today and enforce 2-hour buffer
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const isToday = new Date(selectedDate + 'T00:00:00').getTime() === today.getTime();
+        const currentHour = now.getHours();
+        const currentMinute = now.getMinutes();
+        
+        // Calculate if this hour is within the 2-hour buffer
+        const selectedHourInt = parseInt(selectedHour);
+        const twoHoursFromNow = new Date(now.getTime() + (2 * 60 * 60 * 1000));
+        const minAllowedHour = twoHoursFromNow.getHours();
+        const minAllowedMinute = twoHoursFromNow.getMinutes();
+        
+        // Only add minutes that are at least 2 hours from now
+        if (is00Available) {
+          const isAllowed = !isToday || selectedHourInt > minAllowedHour || 
+                           (selectedHourInt === minAllowedHour && 0 >= minAllowedMinute);
+          if (isAllowed) {
+            const opt = document.createElement('option');
+            opt.value = '00';
+            opt.textContent = ':00';
+            minuteSelect.appendChild(opt);
+          }
+        }
+        if (is30Available) {
+          const isAllowed = !isToday || selectedHourInt > minAllowedHour || 
+                           (selectedHourInt === minAllowedHour && 30 >= minAllowedMinute);
+          if (isAllowed) {
+            const opt = document.createElement('option');
+            opt.value = '30';
+            opt.textContent = ':30';
+            minuteSelect.appendChild(opt);
+          }
+        }
+        
+        // If no slots available, show message
+        if (!is00Available && !is30Available) {
+          const opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'No slots available';
+          minuteSelect.appendChild(opt);
+        }
+        
+        // Restore previous selection if it's still available
+        if (currentMinuteValue) {
+          const optionExists = Array.from(minuteSelect.options).some(opt => opt.value === currentMinuteValue);
+          if (optionExists) {
+            minuteSelect.value = currentMinuteValue;
+          }
+        }
+      } catch (err) {
+        console.error('Error updating available minutes:', err);
+      }
+    }
+    
+    // Toggle student ID upload
+    function toggleStudentIdUpload(personNumber) {
+      const checkbox = document.querySelector(`.student-discount-check[data-person="${personNumber}"]`);
+      const uploadBox = document.getElementById(`studentIdBox-${personNumber}`);
+      
+      uploadBox.style.display = checkbox.checked ? 'block' : 'none';
+      
+      if (!checkbox.checked) {
+        removeStudentId(personNumber);
+      }
+      
+      updateBookingSummary();
+    }
+    
+    // Preview student ID
+    function previewStudentId(personNumber, event) {
+      const file = event.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const preview = document.getElementById(`studentIdPreview-${personNumber}`);
+          const img = document.getElementById(`studentIdImg-${personNumber}`);
+          img.src = e.target.result;
+          preview.style.display = 'block';
+        };
+        reader.readAsDataURL(file);
+      }
+      updateBookingSummary();
+    }
+    
+    // Remove student ID
+    function removeStudentId(personNumber) {
+      const fileInput = document.querySelector(`.student-id-file[data-person="${personNumber}"]`);
+      const preview = document.getElementById(`studentIdPreview-${personNumber}`);
+      
+      fileInput.value = '';
+      preview.style.display = 'none';
+      
+      updateBookingSummary();
+    }
+    
+    // Remove person from booking
+    function removePerson(personNumber) {
+      const card = document.getElementById(`person-${personNumber}`);
+      const tabWrapper = document.getElementById(`personTabWrapper-${personNumber}`);
+      
+      if (card) {
+        card.remove();
+        
+        // Remove tab wrapper
+        if (tabWrapper) tabWrapper.remove();
+        
+        peopleCount--;
+        
+        // Switch to first person tab if removed person was active
+        if (peopleCount > 0) {
+          switchToPersonTab(1);
+        }
+        
+        // Re-enable add button
+        document.getElementById('addPersonTabBtn').disabled = false;
+        
+        updateBookingSummary();
+      }
+    }
+    
+    // Update booking summary
+    function updateBookingSummary() {
+      const summaryDiv = document.getElementById('summaryDetails');
+      const totalAmountSpan = document.getElementById('totalAmount');
+      const downPaymentSpan = document.getElementById('downPayment');
+      const summarySection = document.getElementById('bookingSummary');
+      const finalBookBtn = document.getElementById('finalBookBtn');
+      
+      let summaryHTML = '';
+      let totalAmount = 0;
+      let allValid = true;
+      
+      // Get all person cards
+      const personCards = document.querySelectorAll('.person-card');
+      
+      // Check for 2-hour advance booking restriction
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const twoHoursFromNow = new Date(now.getTime() + (2 * 60 * 60 * 1000));
+      
+      personCards.forEach((card, index) => {
+        const personNum = card.dataset.personNumber;
+        const name = card.querySelector('.person-name')?.value || '';
+        const barber = card.querySelector('.selected-barber')?.dataset.barberName || '';
+        const date = card.querySelector('.person-date')?.value || '';
+        const hour = card.querySelector('.person-hour')?.value || '';
+        const minute = card.querySelector('.person-minute')?.value || '';
+        const serviceInput = card.querySelector('.person-service');
+        const priceInput = card.querySelector('.person-service-price');
+        const serviceName = serviceInput?.value || '';
+        const servicePrice = serviceName ? parseFloat(priceInput?.value || 0) : 0;
+        const hasStudentId = card.querySelector('.student-id-file')?.files.length > 0;
+        const isStudentHaircut = serviceName === 'Student Haircut';
+        
+        // Validate required fields
+        if (!name || !barber || !date || !hour || !minute || !serviceName) {
+          allValid = false;
+        }
+        
+        // Validate student ID if Student Haircut is selected
+        if (isStudentHaircut && !hasStudentId) {
+          allValid = false;
+        }
+        
+        // Check if booking time is within 2 hours from now for same-day bookings
+        if (date && hour && minute) {
+          const selectedDate = new Date(date + 'T00:00:00');
+          const isToday = selectedDate.getTime() === today.getTime();
+          
+          if (isToday) {
+            const selectedDateTime = new Date(date + 'T' + String(hour).padStart(2, '0') + ':' + minute + ':00');
+            if (selectedDateTime <= twoHoursFromNow) {
+              allValid = false;
+            }
+          }
+        }
+        
+        // Calculate price (Student Haircut already has discounted price)
+        let finalPrice = servicePrice;
+        
+        totalAmount += finalPrice;
+        
+        // Add to summary if person has data
+        if (name && barber) {
+          const timeStr = hour && minute ? `${hour < 12 ? hour : (hour == 12 ? 12 : hour - 12)}:${minute} ${hour < 12 ? 'AM' : 'PM'}` : 'Not set';
+          
+          // Check if service is selected
+          if (!serviceName) {
+            summaryHTML += `
+              <div class="summary-item">
+                <div>
+                  <strong>${name}</strong><br>
+                  <small style="color: #ff9800; font-style: italic;">&#9432; Please select a service to see pricing</small><br>
+                  <small>with ${barber}</small><br>
+                  <small>${date ? new Date(date).toLocaleDateString() : 'No date'} at ${timeStr}</small>
+                </div>
+                <div><strong style="color: #999;">-</strong></div>
+              </div>
+            `;
+          } else {
+            summaryHTML += `
+              <div class="summary-item">
+                <div>
+                  <strong>${name}</strong><br>
+                  <small>${serviceName} with ${barber}</small><br>
+                  <small>${date ? new Date(date).toLocaleDateString() : 'No date'} at ${timeStr}</small>
+                </div>
+                <div><strong>₱${finalPrice.toFixed(2)}</strong></div>
+              </div>
+            `;
+          }
+        }
+      });
+      
+      summaryDiv.innerHTML = summaryHTML;
+      
+      // Only show amounts if all services are selected
+      const allServicesSelected = Array.from(personCards).every(card => {
+        const serviceInput = card.querySelector('.person-service');
+        return serviceInput?.value;
+      });
+      
+      if (allServicesSelected && personCards.length > 0) {
+        totalAmountSpan.textContent = `₱${totalAmount.toFixed(2)}`;
+        downPaymentSpan.textContent = `₱${(totalAmount * 0.5).toFixed(2)}`;
+      } else {
+        totalAmountSpan.textContent = '-';
+        downPaymentSpan.textContent = '-';
+      }
+      
+      // Show/hide summary
+      if (personCards.length > 0) {
+        summarySection.style.display = 'block';
+      } else {
+        summarySection.style.display = 'none';
+      }
+      
+      // Enable/disable final book button
+      finalBookBtn.disabled = !allValid || personCards.length === 0;
+      
+      // Update validation notes
+      updateValidationNotes(personCards);
+    }
+    
+    // Update validation notes to show why booking can't proceed
+    function updateValidationNotes(personCards) {
+      const validationNotesDiv = document.getElementById('validationNotes');
+      const issues = [];
+      
+      if (personCards.length === 0) {
+        validationNotesDiv.innerHTML = '<strong>Cannot proceed:</strong><ul><li>No person added to booking</li></ul>';
+        validationNotesDiv.classList.add('show');
+        return;
+      }
+      
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const twoHoursFromNow = new Date(now.getTime() + (2 * 60 * 60 * 1000));
+      
+      personCards.forEach((card, index) => {
+        const personNum = card.dataset.personNumber;
+        const name = card.querySelector('.person-name')?.value || '';
+        const barber = card.querySelector('.selected-barber')?.dataset.barberName || '';
+        const date = card.querySelector('.person-date')?.value || '';
+        const hour = card.querySelector('.person-hour')?.value || '';
+        const minute = card.querySelector('.person-minute')?.value || '';
+        const serviceName = card.querySelector('.person-service')?.value || '';
+        const isStudentHaircut = serviceName === 'Student Haircut';
+        const hasStudentId = card.querySelector('.student-id-file')?.files.length > 0;
+        
+        // Generate person label for validation messages
+        let personLabel;
+        if (parseInt(personNum) === 1) {
+          personLabel = 'You';
+        } else {
+          personLabel = `Companion ${parseInt(personNum) - 1}`;
+        }
+        
+        if (!name) {
+          issues.push(`${personLabel}: Missing name`);
+        }
+        if (!barber) {
+          issues.push(`${personLabel}: No barber selected`);
+        }
+        if (!serviceName) {
+          issues.push(`${personLabel}: No service selected`);
+        }
+        if (!date) {
+          issues.push(`${personLabel}: No date selected`);
+        }
+        if (!hour || !minute) {
+          issues.push(`${personLabel}: Time not set`);
+        }
+        if (isStudentHaircut && !hasStudentId) {
+          issues.push(`${personLabel}: Student ID required for Student Haircut`);
+        }
+        
+        // Check if booking time is within 2 hours from now for same-day bookings
+        if (date && hour && minute) {
+          const selectedDate = new Date(date + 'T00:00:00');
+          const isToday = selectedDate.getTime() === today.getTime();
+          
+          if (isToday) {
+            const selectedDateTime = new Date(date + 'T' + String(hour).padStart(2, '0') + ':' + minute + ':00');
+            if (selectedDateTime <= twoHoursFromNow) {
+              issues.push(`${personLabel}: Same-day bookings require at least 2 hours advance notice`);
+            }
+          }
+        }
+      });
+      
+      if (issues.length > 0) {
+        let issuesHTML = '<strong>Cannot proceed:</strong><ul>';
+        issues.forEach(issue => {
+          issuesHTML += `<li>${issue}</li>`;
+        });
+        issuesHTML += '</ul>';
+        validationNotesDiv.innerHTML = issuesHTML;
+        validationNotesDiv.classList.add('show');
+      } else {
+        validationNotesDiv.classList.remove('show');
+      }
+    }
+    
+    // Form submission handler function
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+      
+      const submitBtn = document.getElementById('finalBookBtn');
+      
+      // Check if user has accepted terms for this session
+      const termsAccepted = sessionStorage.getItem('termsAcceptedForSession');
+      
+      if (!termsAccepted) {
+        // Show terms modal before proceeding
+        openTermsModal(true);
+        return;
+      }
+      
+      // Show loading state
+      showButtonLoading(submitBtn, 'Processing...');
+      
+      try {
+        // If terms already accepted, proceed with submission
+        await submitBookingForm();
+      } catch (error) {
+        console.error('Booking submission error:', error);
+        hideButtonLoading(submitBtn);
+      }
+    }
+    
+    // Actual form submission logic
+    async function submitBookingForm() {
+      // Save current booking data to localStorage before redirecting
+      saveBookingDataToLocalStorage();
+      
+      // Collect all person data
+      const personCards = document.querySelectorAll('.person-card');
+      const bookingPersons = [];
+      
+      personCards.forEach(card => {
+        const personNum = card.dataset.personNumber;
+        console.log('Processing person card - personNum:', personNum, 'type:', typeof personNum);
+        
+        const name = card.querySelector('.person-name').value;
+        const barberInput = card.querySelector('.selected-barber');
+        const barberUsername = barberInput.value;
+        const barberName = barberInput.dataset.barberName;
+        const date = card.querySelector('.person-date').value;
+        const hour = card.querySelector('.person-hour').value;
+        const minute = card.querySelector('.person-minute').value;
+        const service = card.querySelector('.person-service').value;
+        const servicePrice = parseFloat(card.querySelector('.person-service-price').value || 350);
+        const isStudentHaircut = service === 'Student Haircut';
+        const studentIdFile = card.querySelector('.student-id-file').files[0];
+        
+        // Validation: ensure barber is selected
+        if (!barberUsername || !barberName) {
+          showAlertModal(`Please select a barber for Person ${personNum}`, 'Validation Error');
+          throw new Error('Barber not selected');
+        }
+        
+        // Validation: ensure date and time are selected
+        if (!date || !hour || !minute) {
+          showAlertModal(`Please complete date and time for Person ${personNum}`, 'Validation Error');
+          throw new Error('Date/time not selected');
+        }
+        
+        let finalPrice = servicePrice;
+        
+        // Debug: Log selectedAddons state
+        console.log('selectedAddons:', selectedAddons);
+        console.log('personNum:', personNum, 'type:', typeof personNum);
+        
+        // Get addons for this person - ensure personNum is string
+        const personKey = String(personNum);
+        const personAddons = selectedAddons[personKey] || { eyebrow: false, hairart: false };
+        console.log('personAddons for', personKey, ':', personAddons);
+        
+        const addons = [];
+        if (personAddons.eyebrow) addons.push('Eyebrow Shaving');
+        if (personAddons.hairart) addons.push('Hair Art');
+        
+        console.log(`Person ${personNum} - Barber: ${barberName} (${barberUsername})`);
+        console.log(`Person ${personNum} - Addons:`, addons);
+        
+        const personLabel = personNum === '1' ? 'You' : `Companion ${parseInt(personNum) - 1}`;
+        const time = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
+        
+        bookingPersons.push({
+          name,
+          barberUsername,
+          barberName,
+          date,
+          hour,
+          minute,
+          time,
+          service,
+          addons,
+          price: finalPrice,
+          hasDiscount: isStudentHaircut,
+          studentIdFile,
+          personOrder: personNum,
+          personLabel
+        });
+      });
+      
+      // Validate that booking times are not in the past
+      const now = new Date();
+      for (let i = 0; i < bookingPersons.length; i++) {
+        const person = bookingPersons[i];
+        const bookingDateTime = new Date(person.date + 'T' + person.time);
+        
+        if (bookingDateTime <= now) {
+          showAlertModal(
+            `Cannot book for ${person.personLabel}: The selected time (${formatDateDisplay(person.date)} at ${formatTime(person.time)}) has already passed. Please select a future date and time.`,
+            'Past Time Selected'
+          );
+          return;
+        }
+      }
+      
+      // Validate barber availability for each person's selection
+      for (let i = 0; i < bookingPersons.length; i++) {
+        const person = bookingPersons[i];
+        const isAvailable = await checkBarberAvailability(person.barberUsername, person.barberName, person.date);
+        
+        if (!isAvailable) {
+          showAlertModal(
+            `${person.barberName} is not available on ${formatDateDisplay(person.date)}. Please choose a different barber or date for Person ${person.personOrder}.`,
+            'Barber Unavailable'
+          );
+          return;
+        }
+      }
+      
+      // Check for conflicts within the booking (same barber, date, time)
+      const conflicts = [];
+      for (let i = 0; i < bookingPersons.length; i++) {
+        for (let j = i + 1; j < bookingPersons.length; j++) {
+          const person1 = bookingPersons[i];
+          const person2 = bookingPersons[j];
+          
+          if (person1.barberName === person2.barberName && 
+              person1.date === person2.date && 
+              person1.hour === person2.hour && 
+              person1.minute === person2.minute) {
+            conflicts.push({
+              person1: person1.personOrder,
+              person2: person2.personOrder,
+              barber: person1.barberName,
+              date: person1.date,
+              time: `${person1.hour}:${person1.minute}`
+            });
+          }
+        }
+      }
+      
+      if (conflicts.length > 0) {
+        let errorMsg = 'Scheduling Conflict Detected!\n\n';
+        conflicts.forEach(conflict => {
+          errorMsg += `Person ${conflict.person1} and Person ${conflict.person2} both selected:\n`;
+          errorMsg += `Barber: ${conflict.barber}\n`;
+          errorMsg += `Date: ${conflict.date}\n`;
+          errorMsg += `Time: ${conflict.time}\n\n`;
+        });
+        errorMsg += 'Please choose different times or barbers for each person.';
+        
+        showAlertModal(errorMsg, 'Scheduling Conflict');
+        return;
+      }
+      
+      // Store in sessionStorage for confirmation page
+      console.log('Storing booking data - bookingPersons:', bookingPersons);
+      console.log('Checking each person in bookingPersons:');
+      bookingPersons.forEach((p, i) => {
+        console.log(`  Person ${i + 1}:`, p);
+        console.log(`  Person ${i + 1} addons:`, p.addons);
+      });
+      
+      sessionStorage.setItem('multiPersonBooking', JSON.stringify({
+        persons: bookingPersons.map(p => ({...p, studentIdFile: undefined})), // Remove file object for storage
+        totalAmount: bookingPersons.reduce((sum, p) => sum + p.price, 0),
+        totalPersons: bookingPersons.length
+      }));
+      
+      // Upload student IDs if any
+      for (let i = 0; i < bookingPersons.length; i++) {
+        const person = bookingPersons[i];
+        if (person.studentIdFile) {
+          try {
+            const fileName = `student-id-${Date.now()}-${i}.${person.studentIdFile.name.split('.').pop()}`;
+            const { data, error } = await supabaseClient.storage
+              .from('student-ids')
+              .upload(fileName, person.studentIdFile);
+            
+            if (error) throw error;
+            
+            // Get public URL
+            const { data: urlData } = supabaseClient.storage
+              .from('student-ids')
+              .getPublicUrl(fileName);
+            
+            bookingPersons[i].studentIdUrl = urlData.publicUrl;
+          } catch (err) {
+            console.error('Error uploading student ID:', err);
+          }
+        }
+      }
+      
+      // Update sessionStorage with URLs
+      sessionStorage.setItem('multiPersonBookingWithUrls', JSON.stringify({
+        persons: bookingPersons.map(p => ({...p, studentIdFile: undefined})),
+        totalAmount: bookingPersons.reduce((sum, p) => sum + p.price, 0),
+        totalPersons: bookingPersons.length
+      }));
+      
+      // Redirect to confirmation page
+      window.location.href = 'confirmation.html?multi=true';
+    }
+    
+    // These elements may not exist in new multi-person booking page
+    // Only run old code if these elements exist (for backwards compatibility)
+    const dateInput = document.getElementById('date');
+    const selectedBarberInput = document.getElementById('selectedBarber');
+    const bookBtn = document.querySelector('.book-btn');
+    const hourSelect = document.getElementById('hour');
+    const minuteSelect = document.getElementById('minute');
+    
+    if (dateInput && selectedBarberInput && bookBtn && hourSelect && minuteSelect) {
+      // Old single-booking code - only runs if old elements exist
+      const now = new Date();
+      const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    
+    // Function to populate hours based on barber's schedule
+    function populateHoursForBarber() {
+      if (!hourSelect || !minuteSelect) return;
+      
+      console.log('=== populateHoursForBarber CALLED ===');
+      console.log('selectedBarber:', selectedBarber);
+      console.log('selectedDate:', selectedDate);
+      
+      hourSelect.innerHTML = '<option value="">Select hour</option>';
+      
+      if (!selectedBarber || !selectedDate) {
+        console.log('Missing barber or date, disabling hour select');
+        hourSelect.disabled = true;
+        minuteSelect.disabled = true;
+        return;
+      }
+      
+      hourSelect.disabled = false;
+      minuteSelect.disabled = false;
+      
+      const schedule = barberSchedules[selectedBarber];
+      console.log('populateHoursForBarber - Barber:', selectedBarber, 'Schedule:', schedule);
+      
+      if (!schedule) {
+        // No schedule found, use default 10 AM - 9 PM
+        console.log('No schedule found, using default hours');
+        for (let h = 10; h <= 21; h++) {
+          const opt = document.createElement('option');
+          opt.value = h;
+          opt.textContent = (h < 12 ? h : (h === 12 ? 12 : h - 12)) + (h < 12 ? " AM" : " PM");
+          hourSelect.appendChild(opt);
+        }
+        return;
+      }
+      
+      // Get day of week from selected date
+      const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][selectedDate.getDay()];
+      const daySchedule = schedule[dayOfWeek];
+      console.log('Day of week:', dayOfWeek, 'Day schedule:', daySchedule);
+      
+      // Check if no schedule or explicitly false for this day
+      if (daySchedule === null || daySchedule === false || daySchedule === undefined) {
+        // No schedule for this day
+        console.log('No schedule for this day - barber not available');
+        hourSelect.innerHTML = '<option value="">Barber not available</option>';
+        hourSelect.disabled = true;
+        return;
+      }
+      
+      // Determine start/end hours based on schedule type
+      let startHour = 10;  // Default start
+      let endHour = 21;    // Default end (9 PM)
+      let endMinute = 0;
+      
+      // If daySchedule is an object with start/end, use custom times
+      if (typeof daySchedule === 'object' && daySchedule !== null && daySchedule.start && daySchedule.end) {
+        console.log('Custom schedule detected:', daySchedule);
+        
+        // Parse start time - handle both "HH:MM" and "HH:MMAM/PM" formats
+        let startStr = daySchedule.start.toUpperCase();
+        let endStr = daySchedule.end.toUpperCase();
+        
+        // Convert 12-hour format to 24-hour if needed
+        if (startStr.includes('AM') || startStr.includes('PM')) {
+          const startMatch = startStr.match(/(\d+):(\d+)(AM|PM)/);
+          if (startMatch) {
+            let hour = parseInt(startMatch[1]);
+            const minute = parseInt(startMatch[2]);
+            const period = startMatch[3];
+            
+            if (period === 'PM' && hour !== 12) hour += 12;
+            if (period === 'AM' && hour === 12) hour = 0;
+            
+            startHour = hour;
+          }
+        } else {
+          startHour = parseInt(startStr.split(':')[0]);
+        }
+        
+        if (endStr.includes('AM') || endStr.includes('PM')) {
+          const endMatch = endStr.match(/(\d+):(\d+)(AM|PM)/);
+          if (endMatch) {
+            let hour = parseInt(endMatch[1]);
+            const minute = parseInt(endMatch[2]);
+            const period = endMatch[3];
+            
+            if (period === 'PM' && hour !== 12) hour += 12;
+            if (period === 'AM' && hour === 12) hour = 0;
+            
+            endHour = hour;
+            endMinute = minute;
+          }
+        } else {
+          const endParts = endStr.split(':');
+          endHour = parseInt(endParts[0]);
+          endMinute = parseInt(endParts[1]);
+        }
+      } else {
+        // For any other truthy value (true, 1, etc.) - use default hours
+        console.log('Regular schedule (truthy), using default 10 AM - 9 PM');
+      }
+      
+      console.log(`Generating hours from ${startHour} to ${endHour} (endMinute: ${endMinute})`);
+      
+      // Generate hours within the schedule
+      let hoursAdded = 0;
+      for (let h = startHour; h <= endHour; h++) {
+        // Skip 9:30 PM slot (if end is 21:00)
+        if (h === endHour && endMinute === 0) {
+          console.log(`Skipping hour ${h} because it's the end hour with 0 minutes`);
+          continue;
+        }
+        
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = (h < 12 ? h : (h === 12 ? 12 : h - 12)) + (h < 12 ? " AM" : " PM");
+        hourSelect.appendChild(opt);
+        hoursAdded++;
+      }
+      
+      console.log('Hours populated:', hoursAdded, 'options added, total options:', hourSelect.children.length);
+    }
+    
+    // Restrict minutes based on hour and schedule
+    hourSelect.addEventListener('change', function() {
+      if (!selectedBarber || !selectedDate) return;
+      
+      const schedule = barberSchedules[selectedBarber];
+      const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][selectedDate.getDay()];
+      const daySchedule = schedule ? schedule[dayOfWeek] : null;
+      
+      if (!daySchedule) {
+        // Default behavior
+        if (this.value == '21') {
+          minuteSelect.value = '00';
+          Array.from(minuteSelect.options).forEach(opt => {
+            opt.disabled = opt.value === '30';
+          });
+        } else {
+          Array.from(minuteSelect.options).forEach(opt => {
+            opt.disabled = false;
+          });
+        }
+        checkBookingReady();
+        updateTimeSelection();
+        return;
+      }
+      
+      // Check if it's a custom schedule or regular schedule
+      let endHour, endMinute;
+      
+      if (typeof daySchedule === 'object' && daySchedule.end) {
+        // Custom schedule with specific end time - parse AM/PM format
+        let endStr = daySchedule.end.toUpperCase();
+        
+        if (endStr.includes('AM') || endStr.includes('PM')) {
+          const endMatch = endStr.match(/(\d+):(\d+)(AM|PM)/);
+          if (endMatch) {
+            let hour = parseInt(endMatch[1]);
+            const minute = parseInt(endMatch[2]);
+            const period = endMatch[3];
+            
+            if (period === 'PM' && hour !== 12) hour += 12;
+            if (period === 'AM' && hour === 12) hour = 0;
+            
+            endHour = hour;
+            endMinute = minute;
+          }
+        } else {
+          const endParts = endStr.split(':');
+          endHour = parseInt(endParts[0]);
+          endMinute = parseInt(endParts[1]);
+        }
+      } else {
+        // Regular schedule - default end is 9 PM (21:00)
+        endHour = 21;
+        endMinute = 0;
+      }
+      
+      const selectedHour = parseInt(this.value);
+      
+      // If selected hour is the last hour of schedule
+      if (selectedHour === endHour) {
+        // Only allow slots before end time
+        Array.from(minuteSelect.options).forEach(opt => {
+          const minute = parseInt(opt.value);
+          opt.disabled = minute >= endMinute;
+        });
+        // Set to first available
+        if (minuteSelect.value && Array.from(minuteSelect.options).find(o => o.value === minuteSelect.value && o.disabled)) {
+          minuteSelect.value = '00';
+        }
+      } else if (selectedHour === endHour - 1) {
+        // Hour before end - check if :30 extends past end time
+        Array.from(minuteSelect.options).forEach(opt => {
+          opt.disabled = false;
+        });
+      } else {
+        // Enable all minutes
+        Array.from(minuteSelect.options).forEach(opt => {
+          opt.disabled = false;
+        });
+      }
+      
+      checkBookingReady();
+      updateTimeSelection();
+    });
+    
+    minuteSelect.addEventListener('change', function() {
+      checkBookingReady();
+      updateTimeSelection();
+    });
+
+    // Toggle barber details function - simplified
+    function toggleBarberDetails(clickedCard) {
+      console.log('Toggling details for:', clickedCard.dataset.barber);
+      
+      // Close all other details first
+      document.querySelectorAll('.barber-details').forEach(detail => {
+        detail.style.display = 'none';
+      });
+      document.querySelectorAll('.barber-card').forEach(c => c.classList.remove('expanded'));
+      
+      // Find the details for this card
+      const details = clickedCard.querySelector('.barber-details');
+      
+      if (details) {
+        console.log('Found details, showing them');
+        details.style.display = 'block';
+        clickedCard.classList.add('expanded');
+      } else {
+        console.log('No details found for this card');
+      }
+    }
+
+    // Check time validity (disable book if past time)
+    function checkBookingReady() {
+      const selectedDateStr = dateInput.value;
+      if (!selectedDateStr || !selectedBarber) {
+        bookBtn.disabled = true;
+        return;
+      }
+
+      const now = new Date();
+      const hour = parseInt(hourSelect.value, 10);
+      const minute = parseInt(document.getElementById('minute').value, 10);
+
+      if (!hour || isNaN(hour)) {
+        bookBtn.disabled = true;
+        return;
+      }
+
+      // Create datetime from selected date and time
+      const chosenDateTime = new Date(selectedDateStr);
+      chosenDateTime.setHours(hour, minute, 0, 0);
+
+      console.log('Booking check:', {
+        now: now.toLocaleString(),
+        chosen: chosenDateTime.toLocaleString(),
+        selectedBarber: selectedBarber,
+        isAfter: chosenDateTime > now
+      });
+
+      const timeMessage = document.getElementById('timeMessage');
+      
+      // Check if selected time is booked
+      if (window.bookedTimes && hour && minute !== undefined) {
+        const selectedTime = `${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}:00`;
+        if (window.bookedTimes.includes(selectedTime)) {
+          bookBtn.disabled = true;
+          // Check if it's a leave time or regular booking
+          if (window.leaveTimes && window.leaveTimes.includes(selectedTime)) {
+            timeMessage.textContent = 'The barber is not available on this date. Please select another date.';
+          } else {
+            timeMessage.textContent = 'This time slot is already booked. Please select another time.';
+          }
+          timeMessage.style.display = 'block';
+          console.log('? Time slot already booked');
+          return;
+        }
+      }
+
+      // If barber selected & time is in the future
+      if (selectedBarber && chosenDateTime > now) {
+        bookBtn.disabled = false;
+        timeMessage.style.display = 'none';
+        console.log('? Booking enabled');
+      } else {
+        bookBtn.disabled = true;
+        console.log('? Booking disabled -', !selectedBarber ? 'No barber' : 'Time not in future');
+        // Show message only if user has already selected a barber
+        if (selectedBarber && dateInput.value) {
+          timeMessage.textContent = "Please select a future date and time.";
+          timeMessage.style.display = 'block';
+        } else {
+          timeMessage.style.display = 'none';
+        }
+      }
+    }
+    
+    } // End of old code safety check
+
+    // Notification functionality
+    function toggleNotification(notificationId) {
+      const notification = document.getElementById(notificationId);
+      if (notification) {
+        const isVisible = notification.style.display === 'block';
+        notification.style.display = isVisible ? 'none' : 'block';
+        // Clear notification count when opened
+        if (!isVisible) {
+          const countElement = document.getElementById('customerNotificationCount');
+          if (countElement) {
+            countElement.style.display = 'none';
+          }
+        }
+        console.log(`Toggled notification: ${notificationId}, now ${notification.style.display}`);
+      }
+    }
+
+    function closeNotification(notificationId) {
+      const notification = document.getElementById(notificationId);
+      if (notification) {
+        notification.style.display = 'none';
+      }
+    }
+
+    // Close notification when clicking outside
+    window.addEventListener('click', (event) => {
+      const notification = document.getElementById('customerNotification');
+      const notificationBtn = document.getElementById('customerNotificationBtn');
+      
+      if (notification && !notification.contains(event.target) && !notificationBtn.contains(event.target)) {
+        notification.style.display = 'none';
+      }
+    });
+
+    // Setup notification button click handler
+    const notificationBtn = document.getElementById('customerNotificationBtn');
+    if (notificationBtn) {
+      notificationBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        event.preventDefault();
+        console.log('Notification button clicked!');
+        toggleNotification('customerNotification');
+      });
+    } else {
+      console.error('Notification button not found!');
+    }
+
+    // Terms and Conditions Modal Functions
+    let isPaymentFlow = false; // Track if modal is opened for payment
+    
+    async function openTermsModal(forPayment = false) {
+      isPaymentFlow = forPayment;
+      const userEmail = localStorage.getItem('userEmail');
+      
+      // Show/hide appropriate buttons and checkbox
+      const acceptBtn = document.getElementById('termsAcceptBtn');
+      const proceedBtn = document.getElementById('proceedToPaymentBtn');
+      const doNotShowContainer = document.getElementById('doNotShowAgainContainer');
+      
+      if (forPayment) {
+        // Payment flow: show proceed button and checkbox
+        acceptBtn.style.display = 'none';
+        proceedBtn.style.display = 'block';
+        doNotShowContainer.style.display = 'flex';
+      } else {
+        // Normal flow: show accept button only
+        acceptBtn.style.display = 'block';
+        proceedBtn.style.display = 'none';
+        doNotShowContainer.style.display = 'none';
+      }
+      
+      // Check if user already accepted terms
+      if (userEmail && !forPayment) {
+        try {
+          const { data, error } = await supabaseClient
+            .from('customers')
+            .select('terms_accepted')
+            .eq('email', userEmail)
+            .single();
+          
+          if (!error && data && data.terms_accepted) {
+            // User already accepted - hide accept button
+            document.getElementById('termsAcceptBtn').style.display = 'none';
+          } else {
+            // Show accept button
+            document.getElementById('termsAcceptBtn').style.display = 'inline-block';
+          }
+        } catch (err) {
+          console.error('Error checking terms:', err);
+        }
+      }
+      
+      document.getElementById('termsModal').style.display = 'block';
+    }
+
+    function closeTermsModal() {
+      // Reset checkbox for next time
+      const doNotShowCheckbox = document.getElementById('doNotShowAgainCheckbox');
+      if (doNotShowCheckbox) {
+        doNotShowCheckbox.checked = false;
+      }
+      document.getElementById('termsModal').style.display = 'none';
+    }
+
+    function proceedToPayment() {
+      // Check if "do not show again" is checked
+      const doNotShowCheckbox = document.getElementById('doNotShowAgainCheckbox');
+      if (doNotShowCheckbox && doNotShowCheckbox.checked) {
+        sessionStorage.setItem('termsAcceptedForSession', 'true');
+      }
+      
+      closeTermsModal();
+      
+      // Actually submit the form now
+      submitBookingForm();
+    }
+    
+    async function acceptTerms() {
+      const userEmail = localStorage.getItem('userEmail');
+      if (!userEmail) {
+        showAlertModal('User session not found. Please log in again.');
+        return;
+      }
+      
+      try {
+        // Save acceptance to database
+        const { error } = await supabaseClient
+          .from('customers')
+          .update({ terms_accepted: true })
+          .eq('email', userEmail);
+        
+        if (error) {
+          console.error('Error saving terms acceptance:', error);
+          showAlertModal('Failed to save. Please try again.');
+          return;
+        }
+        
+        showAlertModal('Thank you for accepting our Terms and Conditions!');
+        closeTermsModal();
+      } catch (err) {
+        console.error('Error:', err);
+        showAlertModal('An error occurred. Please try again.');
+      }
+    }
+
+    // Close terms modal when clicking outside
+    window.addEventListener('click', (event) => {
+      const termsModal = document.getElementById('termsModal');
+      if (event.target === termsModal) {
+        closeTermsModal();
+      }
+    });
+
+    // Check if user has accepted terms, show modal if not
+    async function checkTermsAcceptance() {
+      const userEmail = localStorage.getItem('userEmail');
+      if (!userEmail) {
+        console.log('No user logged in');
+        return;
+      }
+      
+      try {
+        const { data, error } = await supabaseClient
+          .from('customers')
+          .select('terms_accepted')
+          .eq('email', userEmail)
+          .single();
+        
+        if (error) {
+          console.error('Error checking terms acceptance:', error);
+          return;
+        }
+        
+        // Show modal only if user hasn't accepted terms yet
+        if (!data.terms_accepted) {
+          setTimeout(() => {
+            openTermsModal();
+          }, 1000); // Show after 1 second delay
+        }
+      } catch (err) {
+        console.error('Error:', err);
+      }
+    }
+    
+    // Check terms acceptance when page loads
+    window.addEventListener('load', () => {
+      checkTermsAcceptance();
+    });
+
+    // Ensure all barber details are hidden on page load
+    document.addEventListener('DOMContentLoaded', function() {
+      // Initialize calendar
+      renderCalendar();
+      loadBookingData();
+      
+      // Load barbers first, then load ratings and feedback (only if barberGrid exists)
+      if (document.getElementById('barberGrid')) {
+        (async function initializeBarbers() {
+          const barbers = await loadBarbersOld();
+          if (barbers && barbers.length > 0) {
+            await loadBarberRatings(barbers);
+            await loadHighlightedFeedback(barbers);
+          }
+        })();
+      }
+      
+      loadCustomerNotifications();
+    });
+    
+    // Load customer notifications
+    async function loadCustomerNotifications() {
+      const userEmail = localStorage.getItem('userEmail');
+      if (!userEmail) return;
+      
+      try {
+        const notifications = [];
+        
+        // Get appointments for booking confirmations and reminders
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('customer_email', userEmail)
+          .in('status', ['pending', 'confirmed', 'cancelled'])
+          .order('appointment_date', { ascending: true });
+        
+        if (!error && appointments) {
+          const now = new Date();
+          
+          appointments.forEach(apt => {
+            const aptDate = new Date(`${apt.appointment_date}T${apt.appointment_time}`);
+            const timeDiff = aptDate - now;
+            const hoursDiff = timeDiff / (1000 * 60 * 60);
+            
+            // Booking confirmed notification
+            if (apt.status === 'confirmed' && apt.created_at) {
+              const createdDate = new Date(apt.created_at);
+              const createdHoursAgo = (now - createdDate) / (1000 * 60 * 60);
+              
+              // Check if it's a reschedule approval or regular confirmation
+              if (apt.notes && apt.notes.includes('Reschedule approved')) {
+                notifications.push({
+                  icon: '✅',
+                  title: 'Reschedule Approved',
+                  message: `Your reschedule request has been approved! New appointment: ${apt.barber_name} on ${apt.appointment_date} at ${formatTime(apt.appointment_time)}`,
+                  time: formatTimeAgo(createdDate),
+                  priority: 1
+                });
+              } else if (apt.notes && apt.notes.includes('Reschedule declined')) {
+                notifications.push({
+                  icon: '❌',
+                  title: 'Reschedule Declined',
+                  message: `Your reschedule request was declined. Original appointment remains: ${apt.barber_name} on ${apt.appointment_date} at ${formatTime(apt.appointment_time)}`,
+                  time: formatTimeAgo(createdDate),
+                  priority: 1
+                });
+              } else if (apt.notes && apt.notes.includes('Cancellation declined')) {
+                notifications.push({
+                  icon: '❌',
+                  title: 'Cancellation Declined',
+                  message: `Your cancellation request was declined. Appointment remains active: ${apt.barber_name} on ${apt.appointment_date} at ${formatTime(apt.appointment_time)}`,
+                  time: formatTimeAgo(createdDate),
+                  priority: 1
+                });
+              } else if (createdHoursAgo < 24) {
+                notifications.push({
+                  icon: '✅',
+                  title: 'Booking Confirmed',
+                  message: `Your appointment with ${apt.barber_name} on ${apt.appointment_date} at ${formatTime(apt.appointment_time)} has been confirmed`,
+                  time: formatTimeAgo(createdDate),
+                  priority: 2
+                });
+              }
+            }
+            
+            // Check for cancelled appointments (approved cancellations)
+            if (apt.status === 'cancelled') {
+              const updatedDate = new Date(apt.updated_at || apt.created_at);
+              const updatedHoursAgo = (now - updatedDate) / (1000 * 60 * 60);
+              
+              // Show cancellation approval notification if recently updated
+              if (updatedHoursAgo < 72) { // Show for 3 days
+                notifications.push({
+                  icon: '✅',
+                  title: 'Cancellation Approved',
+                  message: `Your cancellation has been approved for the appointment with ${apt.barber_name} on ${apt.appointment_date}. Refund will be processed according to shop policy.`,
+                  time: formatTimeAgo(updatedDate),
+                  priority: 1
+                });
+              }
+            }
+            
+            // Reschedule request pending notification
+            if (apt.status === 'pending' && apt.notes && apt.notes.startsWith('[RESCHEDULE]')) {
+              notifications.push({
+                icon: '⏳',
+                title: 'Reschedule Request Pending',
+                message: `Your reschedule request for ${apt.barber_name} on ${apt.appointment_date} at ${formatTime(apt.appointment_time)} is awaiting admin approval`,
+                time: 'Pending',
+                priority: 2
+              });
+            }
+            
+            // Cancellation request pending notification
+            else if (apt.status === 'pending' && apt.notes && apt.notes.startsWith('[CANCEL]')) {
+              notifications.push({
+                icon: '⏳',
+                title: 'Cancellation Request Pending',
+                message: `Your cancellation request for appointment with ${apt.barber_name} on ${apt.appointment_date} is awaiting admin approval`,
+                time: 'Pending',
+                priority: 2
+              });
+            }
+            
+            // 1 day reminder
+            if (hoursDiff > 0 && hoursDiff <= 24 && hoursDiff > 1) {
+              notifications.push({
+                icon: '📅',
+                title: 'Appointment Tomorrow',
+                message: `You have an appointment with ${apt.barber_name} tomorrow at ${formatTime(apt.appointment_time)}`,
+                time: 'Reminder',
+                priority: 1
+              });
+            }
+            
+            // 1 hour reminder
+            if (hoursDiff > 0 && hoursDiff <= 1) {
+              notifications.push({
+                icon: '🔔',
+                title: 'Appointment Soon!',
+                message: `Your appointment with ${apt.barber_name} is in less than 1 hour!`,
+                time: 'Urgent',
+                priority: 0
+              });
+            }
+          });
+        }
+        
+        // Sort by priority (urgent first)
+        notifications.sort((a, b) => a.priority - b.priority);
+        
+        // Limit to 10 most recent notifications
+        const recentNotifications = notifications.slice(0, 10);
+        
+        // Update notification count and content
+        const countElement = document.getElementById('customerNotificationCount');
+        const contentElement = document.getElementById('customerNotificationContent');
+        
+        if (countElement) {
+          countElement.textContent = recentNotifications.length;
+          countElement.style.display = recentNotifications.length > 0 ? 'inline-block' : 'none';
+        }
+        
+        if (contentElement) {
+          if (recentNotifications.length === 0) {
+            contentElement.innerHTML = '<div class="notification-item"><p style="text-align:center; color:#999;">No new notifications</p></div>';
+          } else {
+            contentElement.innerHTML = recentNotifications.map(n => `
+              <div class="notification-item">
+                <div class="notification-icon-small">${n.icon}</div>
+                <div class="notification-details">
+                  <p class="notification-title">${n.title}</p>
+                  <p class="notification-message">${n.message}</p>
+                  <span class="notification-time">${n.time}</span>
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+      } catch (err) {
+        console.error('Error loading notifications:', err);
+      }
+    }
+    
+    // Format time for notifications
+    function formatTime(timeStr) {
+      if (!timeStr) return 'N/A';
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    }
+    
+    // Format time ago
+    function formatTimeAgo(date) {
+      const now = new Date();
+      const diff = now - date;
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor(diff / (1000 * 60));
+      
+      if (hours < 1) return `${minutes} minutes ago`;
+      if (hours < 24) return `${hours} hours ago`;
+      return `${Math.floor(hours / 24)} days ago`;
+    }
+    
+    // Calendar Functions
+    function renderCalendar() {
+      const monthYear = document.getElementById('calendarMonthYear');
+      const daysContainer = document.getElementById('calendarDays');
+      
+      // Safety check: if calendar elements don't exist, return early
+      if (!monthYear || !daysContainer) {
+        return;
+      }
+      
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      // Set header
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+      monthYear.textContent = `${monthNames[month]} ${year}`;
+      
+      // Clear days
+      daysContainer.innerHTML = '';
+      
+      // Get first day of month and number of days
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      
+      // Add empty cells for days before month starts
+      for (let i = 0; i < firstDay; i++) {
+        const emptyDay = document.createElement('div');
+        emptyDay.className = 'calendar-day empty';
+        daysContainer.appendChild(emptyDay);
+      }
+      
+      // Add days of the month
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dayDate = new Date(year, month, day);
+        dayDate.setHours(0, 0, 0, 0);
+        
+        const dayElement = document.createElement('div');
+        dayElement.className = 'calendar-day';
+        dayElement.textContent = day;
+        
+        // Disable past dates
+        if (dayDate < today) {
+          dayElement.classList.add('disabled');
+        } else {
+          // Mark today
+          if (dayDate.getTime() === today.getTime()) {
+            dayElement.classList.add('today');
+          }
+          
+          // Check booking status for this date
+          const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const bookingStatus = getBookingStatus(dateStr);
+          const isBarberOnLeave = checkBarberLeaveStatus(dateStr);
+          
+          if (isBarberOnLeave) {
+            dayElement.classList.add('barber-unavailable');
+            dayElement.classList.add('disabled'); // Make it disabled too
+          } else if (bookingStatus === 'almost-full') {
+            dayElement.classList.add('almost-full');
+          } else if (bookingStatus === 'fully-booked') {
+            dayElement.classList.add('fully-booked');
+            dayElement.classList.add('disabled'); // Make fully booked dates disabled
+          }
+          
+          // Mark selected date
+          if (selectedDate && 
+              dayDate.getFullYear() === selectedDate.getFullYear() &&
+              dayDate.getMonth() === selectedDate.getMonth() &&
+              dayDate.getDate() === selectedDate.getDate()) {
+            dayElement.classList.add('selected');
+          }
+          
+          // Add click handler only for available and almost-full dates
+          if (!isBarberOnLeave && bookingStatus !== 'fully-booked') {
+            dayElement.addEventListener('click', () => selectDate(dayDate, dayElement));
+          }
+        }
+        
+        daysContainer.appendChild(dayElement);
+      }
+    }
+    
+    function selectDate(date, element) {
+      console.log('>>> selectDate CALLED with date:', date);
+      selectedDate = date;
+      console.log('>>> selectedDate is now:', selectedDate);
+      
+      // Update hidden input
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      dateInput.value = `${year}-${month}-${day}`;
+      console.log('>>> dateInput.value set to:', dateInput.value);
+      
+      // Update visual selection in both calendars
+      document.querySelectorAll('.calendar-day').forEach(el => el.classList.remove('selected'));
+      element.classList.add('selected');
+      
+      // Populate hours based on barber's schedule for this day
+      console.log('>>> About to call populateHoursForBarber');
+      populateHoursForBarber();
+      
+      // Check booking availability
+      checkBookingReady();
+      
+      // If barber is selected, check available times
+      if (selectedBarber) {
+        checkAvailableTimes();
+      }
+    }
+    
+    function checkBarberLeaveStatus(dateStr) {
+      // Check if selected barber has leave on this date
+      if (!selectedBarber) return false;
+      
+      // Check if there are any leave appointments for this barber on this date
+      if (window.barberLeaveDates && window.barberLeaveDates[selectedBarber]) {
+        if (window.barberLeaveDates[selectedBarber].includes(dateStr)) {
+          console.log(`${dateStr} - Barber has leave`);
+          return true;
+        }
+      }
+      
+      // Check if the date falls on a non-working day for this barber
+      if (barberSchedules[selectedBarber]) {
+        const date = new Date(dateStr);
+        const dayOfWeek = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][date.getDay()];
+        const schedule = barberSchedules[selectedBarber];
+        const daySchedule = schedule[dayOfWeek];
+        
+        if (dateStr === '2025-12-25') {
+          console.log(`Checking 12-25: dayOfWeek=${dayOfWeek}, daySchedule=`, daySchedule);
+          console.log(`Is null? ${daySchedule === null}, Is false? ${daySchedule === false}, Is undefined? ${daySchedule === undefined}`);
+        }
+        
+        // If the day schedule is explicitly null or false, barber doesn't work
+        // But if it's an object or any truthy value, they DO work
+        if (daySchedule === null || daySchedule === false || daySchedule === undefined) {
+          console.log(`${dateStr} - daySchedule is null/false/undefined, returning true`);
+          return true;
+        }
+      }
+      
+      return false;
+    }
+    
+    function getBookingStatus(dateStr) {
+      // If no barber selected, check overall availability
+      if (!selectedBarber) {
+        // Get total bookings for all barbers on this date
+        let totalBookings = 0;
+        let totalSlots = 0;
+        
+        for (const barber in bookingData) {
+          if (bookingData[barber][dateStr]) {
+            totalBookings += bookingData[barber][dateStr];
+          }
+          // Each barber has slots from 9 AM to 10 PM (26 half-hour slots)
+          totalSlots += 26;
+        }
+        
+        if (totalSlots === 0) return 'available';
+        
+        const percentBooked = (totalBookings / totalSlots) * 100;
+        
+        if (percentBooked >= 90) return 'fully-booked';
+        if (percentBooked >= 70) return 'almost-full';
+        return 'available';
+      }
+      
+      // Check specific barber availability
+      if (bookingData[selectedBarber] && bookingData[selectedBarber][dateStr]) {
+        const bookedSlots = bookingData[selectedBarber][dateStr];
+        const totalSlots = 26; // 9 AM to 10 PM = 26 half-hour slots
+        
+        const percentBooked = (bookedSlots / totalSlots) * 100;
+        
+        if (percentBooked >= 90) return 'fully-booked';
+        if (percentBooked >= 70) return 'almost-full';
+      }
+      
+      return 'available';
+    }
+    
+    async function loadBookingData() {
+      try {
+        // Get all appointments from database including cancelled (for leave blocks)
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('barber_name, appointment_date, appointment_time, status, notes')
+          .in('status', ['pending', 'approved', 'cancelled']);
+        
+        if (error) {
+          console.error('Error loading booking data:', error);
+          return;
+        }
+        
+        // Process appointments into bookingData structure
+        bookingData = {};
+        window.barberLeaveDates = {};
+        
+        appointments.forEach(apt => {
+          // Track barber leave dates separately
+          if (apt.status === 'cancelled' && apt.notes && apt.notes.includes('[BARBER_LEAVE]')) {
+            if (!window.barberLeaveDates[apt.barber_name]) {
+              window.barberLeaveDates[apt.barber_name] = [];
+            }
+            if (!window.barberLeaveDates[apt.barber_name].includes(apt.appointment_date)) {
+              window.barberLeaveDates[apt.barber_name].push(apt.appointment_date);
+            }
+          }
+          
+          // Only count non-leave appointments or leave blocks
+          if (apt.status !== 'cancelled' || (apt.notes && apt.notes.includes('[BARBER_LEAVE]'))) {
+            if (!bookingData[apt.barber_name]) {
+              bookingData[apt.barber_name] = {};
+            }
+            
+            if (!bookingData[apt.barber_name][apt.appointment_date]) {
+              bookingData[apt.barber_name][apt.appointment_date] = 0;
+            }
+            
+            bookingData[apt.barber_name][apt.appointment_date]++;
+          }
+        });
+        
+        console.log('Booking data loaded:', bookingData);
+        
+        // Re-render calendar with booking data
+        renderCalendar();
+      } catch (err) {
+        console.error('Error loading booking data:', err);
+      }
+    }
+    
+    async function checkAvailableTimes() {
+      if (!selectedDate || !selectedBarber) return;
+      
+      const dateStr = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
+      
+      try {
+        // Get all booked times for this barber on this date (including leave blocks)
+        const { data: appointments, error } = await supabaseClient
+          .from('appointments')
+          .select('appointment_time, status, notes')
+          .eq('barber_name', selectedBarber)
+          .eq('appointment_date', dateStr);
+        
+        if (error) {
+          console.error('Error checking available times:', error);
+          return;
+        }
+        
+        // Separate leave times from regular bookings
+        const leaveTimes = [];
+        const regularBookedTimes = [];
+        
+        appointments.forEach(apt => {
+          if (apt.status === 'cancelled' && apt.notes && apt.notes.includes('[BARBER_LEAVE]')) {
+            leaveTimes.push(apt.appointment_time);
+          } else if (apt.status === 'pending' || apt.status === 'approved' || apt.status === 'confirmed') {
+            regularBookedTimes.push(apt.appointment_time);
+          }
+        });
+        
+        // Store both types
+        window.bookedTimes = [...regularBookedTimes, ...leaveTimes];
+        window.leaveTimes = leaveTimes;
+        window.isBarberOnLeave = leaveTimes.length > 0;
+        
+        console.log('Booked times for', selectedBarber, 'on', dateStr, ':', window.bookedTimes);
+        console.log('Leave times:', leaveTimes);
+        
+        // Update time selection to disable booked times
+        updateTimeSelection();
+      } catch (err) {
+        console.error('Error checking available times:', err);
+      }
+    }
+    
+    function updateTimeSelection() {
+      const hourSelect = document.getElementById('hour');
+      const minuteSelect = document.getElementById('minute');
+      
+      if (!window.bookedTimes) return;
+      
+      // Clear and rebuild options based on availability
+      const currentHour = hourSelect.value;
+      const currentMinute = minuteSelect.value;
+      
+      // Check if current selection is booked
+      if (currentHour && currentMinute) {
+        const selectedTime = `${String(currentHour).padStart(2, '0')}:${currentMinute}:00`;
+        const timeMessage = document.getElementById('timeMessage');
+        
+        // Check if barber is on leave for entire day
+        if (window.isBarberOnLeave && window.leaveTimes && window.leaveTimes.length > 0) {
+          timeMessage.textContent = 'The barber is not available on this date. Please select another date.';
+          timeMessage.style.display = 'block';
+          document.querySelector('.book-btn').disabled = true;
+        } else if (window.bookedTimes.includes(selectedTime)) {
+          timeMessage.textContent = 'This time slot is already booked. Please select another time.';
+          timeMessage.style.display = 'block';
+          document.querySelector('.book-btn').disabled = true;
+        } else {
+          document.getElementById('timeMessage').style.display = 'none';
+        }
+      }
+    }
+    
+    // Calendar navigation - Safely check if elements exist first
+    const prevMonthBtn = document.getElementById('prevMonth');
+    const nextMonthBtn = document.getElementById('nextMonth');
+    const prevMonth2Btn = document.getElementById('prevMonth2');
+    const nextMonth2Btn = document.getElementById('nextMonth2');
+    
+    if (prevMonthBtn) {
+      prevMonthBtn.addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        if (typeof renderCalendar === 'function') renderCalendar();
+      });
+    }
+    
+    if (nextMonthBtn) {
+      nextMonthBtn.addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        if (typeof renderCalendar === 'function') renderCalendar();
+      });
+    }
+    
+    // Calendar navigation (new calendar after barber selection)
+    if (prevMonth2Btn) {
+      prevMonth2Btn.addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth() - 1);
+        if (typeof renderCalendar2 === 'function') renderCalendar2();
+      });
+    }
+    
+    if (nextMonth2Btn) {
+      nextMonth2Btn.addEventListener('click', () => {
+        currentDate.setMonth(currentDate.getMonth() + 1);
+        if (typeof renderCalendar2 === 'function') renderCalendar2();
+      });
+    }
+    
+    // Function to render calendar in new position (after barber selection)
+    function renderCalendar2() {
+      const monthYear = document.getElementById('calendarMonthYear2');
+      const daysContainer = document.getElementById('calendarDays2');
+      
+      if (!monthYear || !daysContainer) return; // Safety check
+      
+      const year = currentDate.getFullYear();
+      const month = currentDate.getMonth();
+      
+      // Set header
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+      monthYear.textContent = `${monthNames[month]} ${year}`;
+      
+      // Clear days
+      daysContainer.innerHTML = '';
+      
+      // Get first day of month and number of days
+      const firstDay = new Date(year, month, 1).getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      
+      // Add empty cells for days before month starts
+      for (let i = 0; i < firstDay; i++) {
+        const emptyDay = document.createElement('div');
+        emptyDay.className = 'calendar-day empty';
+        daysContainer.appendChild(emptyDay);
+      }
+      
+      // Add days of the month
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dayDate = new Date(year, month, day);
+        dayDate.setHours(0, 0, 0, 0);
+        
+        const dayElement = document.createElement('div');
+        dayElement.className = 'calendar-day';
+        dayElement.textContent = day;
+        
+        const isPast = dayDate < today;
+        
+        // Disable past dates
+        if (isPast) {
+          dayElement.classList.add('disabled');
+        } else {
+          // Mark today
+          if (dayDate.getTime() === today.getTime()) {
+            dayElement.classList.add('today');
+          }
+          
+          // Check booking status for this date
+          const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+          const bookingStatus = getBookingStatus(dateStr);
+          const isBarberOnLeave = checkBarberLeaveStatus(dateStr);
+          
+          if (day === 25) {
+            console.log(`Day 25 - isBarberOnLeave: ${isBarberOnLeave}, bookingStatus: ${bookingStatus}`);
+          }
+          
+          if (isBarberOnLeave) {
+            dayElement.classList.add('barber-unavailable');
+            dayElement.classList.add('disabled');
+          } else if (bookingStatus === 'almost-full') {
+            dayElement.classList.add('almost-full');
+          } else if (bookingStatus === 'fully-booked') {
+            dayElement.classList.add('fully-booked');
+            dayElement.classList.add('disabled');
+          }
+          
+          // Mark selected date
+          if (selectedDate && 
+              dayDate.getFullYear() === selectedDate.getFullYear() &&
+              dayDate.getMonth() === selectedDate.getMonth() &&
+              dayDate.getDate() === selectedDate.getDate()) {
+            dayElement.classList.add('selected');
+          }
+          
+          // Add click handler only for available and almost-full dates
+          if (!isBarberOnLeave && bookingStatus !== 'fully-booked') {
+            dayElement.addEventListener('click', () => selectDate(dayDate, dayElement));
+          }
+        }
+        
+        daysContainer.appendChild(dayElement);
+      }
+    }
+    
+    // Load barbers from database and generate cards (OLD CODE - only for backwards compatibility)
+    async function loadBarbersOld() {
+      const grid = document.getElementById('barberGrid');
+      if (!grid) return []; // If no barberGrid element, skip this function
+      
+      try {
+        const { data: barbers, error } = await supabaseClient
+          .from('barbers')
+          .select('*')
+          .eq('status', 'active')
+          .order('username');
+        
+        if (error || !barbers || barbers.length === 0) {
+          console.error('Error loading barbers:', error);
+          grid.innerHTML = '<p style="text-align: center; color: #f44336; grid-column: 1/-1;">Failed to load barbers.</p>';
+          return [];
+        }
+        
+        grid.innerHTML = '';
+        
+        const barberImages = {
+          'barber1': 'images/barberA.png',
+          'barber2': 'images/barberB.png',
+          'barber3': 'images/barberC.png'
+        };
+        
+        const barberList = [];
+        
+        barbers.forEach((barber, index) => {
+          // Store barber schedule
+          try {
+            if (barber.schedule) {
+              // Parse if it's a string, otherwise use as-is
+              if (typeof barber.schedule === 'string') {
+                try {
+                  barberSchedules[barber.name] = JSON.parse(barber.schedule);
+                } catch (e) {
+                  console.error('Failed to parse schedule for', barber.name, e);
+                  barberSchedules[barber.name] = null;
+                }
+              } else {
+                barberSchedules[barber.name] = barber.schedule;
+              }
+            } else {
+              barberSchedules[barber.name] = null;
+            }
+            console.log('Loaded schedule for', barber.name, ':', barberSchedules[barber.name]);
+          } catch (e) {
+            console.error('Error loading schedule for', barber.name, e);
+            barberSchedules[barber.name] = null;
+          }
+          
+          const card = document.createElement('div');
+          card.className = 'barber-card';
+          card.setAttribute('data-barber', barber.name);
+          card.setAttribute('data-barber-id', barber.id);
+          
+          const barberNum = index + 1;
+          barberList.push({
+            name: barber.name,
+            starsId: `barber${barberNum}-stars`,
+            ratingId: `barber${barberNum}-rating`,
+            highlightId: `barber${barberNum}-highlight`,
+            sectionId: `barber${barberNum}-highlight-section`
+          });
+          
+          // Get years of experience from database
+          const experienceYears = barber.years_of_experience 
+            ? `${barber.years_of_experience} year${barber.years_of_experience !== 1 ? 's' : ''}` 
+            : 'N/A';
+          
+          card.innerHTML = `
+            <div class="barber-image-section">
+              <img src="${barberImages[barber.username] || 'images/User.png'}" alt="${barber.name}" class="barber-img">
+            </div>
+            <div class="barber-info-section">
+              <h4 class="barber-name">${barber.name}</h4>
+              <div class="barber-details-grid">
+                <div class="info-item">
+                  <span class="info-label">Experience</span>
+                  <span class="info-separator">|</span>
+                  <span class="info-value">${experienceYears}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">Level</span>
+                  <span class="info-separator">|</span>
+                  <span class="info-value">${barber.experience_level || 'Barber'}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-label">Rating</span>
+                  <span class="info-separator">|</span>
+                  <div class="star-rating">
+                    <span class="stars" id="barber${barberNum}-stars">☆☆☆☆☆</span>
+                    <span class="rating-text" id="barber${barberNum}-rating">No ratings yet</span>
+                  </div>
+                </div>
+              </div>
+              <div class="feedback-highlight-inline" id="barber${barberNum}-highlight-section">
+                <strong>Recent Feedback:</strong> <span id="barber${barberNum}-highlight">Loading...</span>
+              </div>
+            </div>
+          `;
+          
+          grid.appendChild(card);
+        });
+        
+        // Re-attach click event listeners to dynamically loaded barber cards
+        attachBarberCardListeners();
+        
+        return barberList;
+      } catch (err) {
+        console.error('Unexpected error loading barbers:', err);
+        document.getElementById('barberGrid').innerHTML = '<p style="text-align: center; color: #f44336; grid-column: 1/-1;">An error occurred.</p>';
+        return [];
+      }
+    }
+    
+    // Attach click event listeners to barber cards
+    function attachBarberCardListeners() {
+      document.querySelectorAll('.barber-card').forEach(card => {
+        card.addEventListener('click', function() {
+          // Remove selection from all cards
+          document.querySelectorAll('.barber-card').forEach(c => c.classList.remove('selected-barber'));
+          
+          // Mark this card as selected
+          card.classList.add('selected-barber');
+          
+          // Update hidden input with selected barber
+          const barberName = card.dataset.barber;
+          document.getElementById('selectedBarber').value = barberName;
+          
+          // Update the selectedBarber variable
+          selectedBarber = barberName;
+          console.log('Barber selected:', selectedBarber);
+          
+          // Reset date selection when changing barbers
+          selectedDate = null;
+          dateInput.value = '';
+          document.querySelectorAll('.calendar-day').forEach(el => el.classList.remove('selected'));
+          
+          // Clear time selection
+          hourSelect.value = '';
+          minuteSelect.value = '00';
+          
+          // Hide the note and show calendar section
+          document.getElementById('selectBarberNote').style.display = 'none';
+          document.getElementById('calendarSection').style.display = 'block';
+          
+          // Update calendar with barber-specific booking data
+          renderCalendar2();
+          
+          // Update time slots
+          populateHoursForBarber();
+          
+          checkBookingReady();
+        });
+      });
+    }
+    
+    // Load barber ratings from database
+    async function loadBarberRatings(barbers) {
+      
+      for (const barber of barbers) {
+        try {
+          // Query all feedback for this barber
+          const { data, error } = await supabaseClient
+            .from('feedback')
+            .select('rating')
+            .eq('barber_name', barber.name);
+          
+          const starsSpan = document.getElementById(barber.starsId);
+          const ratingSpan = document.getElementById(barber.ratingId);
+          
+          if (error || !data || data.length === 0) {
+            // No ratings yet
+            if (starsSpan) starsSpan.textContent = '☆☆☆☆☆';
+            if (ratingSpan) ratingSpan.textContent = 'No ratings yet';
+          } else {
+            // Calculate average rating
+            const totalRating = data.reduce((sum, feedback) => sum + (feedback.rating || 0), 0);
+            const avgRating = totalRating / data.length;
+            const roundedAvg = Math.round(avgRating * 10) / 10; // Round to 1 decimal
+            const fullStars = Math.floor(avgRating);
+            const hasHalfStar = (avgRating - fullStars) >= 0.5;
+            
+            // Build star display
+            let starsDisplay = '★'.repeat(fullStars);
+            if (hasHalfStar && fullStars < 5) {
+              starsDisplay += '★';
+            }
+            starsDisplay += '☆'.repeat(5 - starsDisplay.length);
+            
+            if (starsSpan) starsSpan.textContent = starsDisplay;
+            if (ratingSpan) ratingSpan.textContent = `${roundedAvg}/5 (${data.length} reviews)`;
+          }
+        } catch (err) {
+          console.error(`Error loading rating for ${barber.name}:`, err);
+        }
+      }
+    }
+    
+    // Load highlighted feedback from database
+    async function loadHighlightedFeedback(barbers) {
+      
+      for (const barber of barbers) {
+        try {
+          console.log(`Loading feedback for: ${barber.name}`);
+          
+          // Query for highlighted feedback for this barber
+          const { data, error } = await supabaseClient
+            .from('feedback')
+            .select('*')
+            .eq('barber_name', barber.name)
+            .eq('is_highlighted', true)
+            .order('created_at', { ascending: false })
+            .limit(1);
+          
+          console.log(`${barber.name} - Data:`, data, 'Error:', error);
+          
+          const highlightDiv = document.getElementById(barber.highlightId);
+          const sectionDiv = document.getElementById(barber.sectionId);
+          
+          if (error || !data || data.length === 0) {
+            // No highlighted feedback - show message
+            console.log(`${barber.name} - No highlighted feedback`);
+            if (sectionDiv) sectionDiv.style.display = 'block';
+            if (highlightDiv) {
+              highlightDiv.innerHTML = `
+                <p class="highlight-text" style="color: #999; font-style: italic;">No highlighted feedback yet.</p>
+              `;
+            }
+          } else {
+            // Has highlighted feedback - show it
+            console.log(`${barber.name} - Showing highlighted feedback:`, data[0]);
+            if (sectionDiv) sectionDiv.style.display = 'block';
+            if (highlightDiv) {
+              const feedbackData = data[0];
+              const date = new Date(feedbackData.created_at);
+              const formattedDate = date.toLocaleDateString('en-US', { 
+                month: 'short', 
+                day: 'numeric', 
+                year: 'numeric' 
+              });
+              const formattedTime = date.toLocaleTimeString('en-US', { 
+                hour: 'numeric', 
+                minute: '2-digit', 
+                hour12: true 
+              });
+              
+              highlightDiv.innerHTML = `
+                <p class="highlight-text">"${feedbackData.comment}"</p>
+                <span class="highlight-date">${formattedDate} - ${formattedTime}</span>
+              `;
+            }
+          }
+        } catch (err) {
+          console.error(`Error loading feedback for ${barber.name}:`, err);
+          // Hide section on error
+          const sectionDiv = document.getElementById(barber.sectionId);
+          if (sectionDiv) sectionDiv.style.display = 'none';
+        }
+      }
+    }
+  </script>
+
+  <!-- Logout Confirmation Modal -->
+  <div id="logoutModal" class="terms-modal" style="display: none;">
+    <div class="terms-modal-content">
+      <div class="terms-header">
+        <h2>Sign out</h2>
+        <span class="terms-close" id="logoutClose">&times;</span>
+      </div>
+      <div class="terms-body">
+        <p>Are you sure you want to sign out?</p>
+      </div>
+      <div class="terms-footer-buttons">
+        <button class="terms-accept-btn" id="confirmLogoutBtn">Yes, sign out</button>
+        <button class="terms-decline-btn" id="cancelLogoutBtn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Logout modal wiring for customer
+    (function(){
+      const link = document.getElementById('logoutLink');
+      const modal = document.getElementById('logoutModal');
+      const closeX = document.getElementById('logoutClose');
+      const confirmBtn = document.getElementById('confirmLogoutBtn');
+      const cancelBtn = document.getElementById('cancelLogoutBtn');
+      function open(){ modal.style.display = 'block'; }
+      function close(){ modal.style.display = 'none'; }
+      if (link) link.addEventListener('click', (e)=>{ e.preventDefault(); open(); });
+      if (closeX) closeX.addEventListener('click', close);
+      if (cancelBtn) cancelBtn.addEventListener('click', close);
+      if (confirmBtn) confirmBtn.addEventListener('click', ()=>{
+        try {
+          localStorage.removeItem('isLoggedIn');
+          localStorage.removeItem('userType');
+          localStorage.removeItem('userId');
+        } catch(_){}
+        window.location.href = 'index.html';
+      });
+      window.addEventListener('click', (event) => { if (event.target === modal) close(); });
+    })();
+  
+function showAlertModal(message, title) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+}
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+});</script>
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+
+<!-- Service Selection Modal -->
+<div id="serviceModal" style="display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.6); overflow-y: auto;">
+  <div style="background-color: #ffffff; margin: 30px auto; padding: 0; border-radius: 12px; width: 95%; max-width: 900px; box-shadow: 0 8px 32px rgba(0,0,0,0.3); max-height: 90vh; display: flex; flex-direction: column;">
+    <div style="padding: 25px 30px; background: linear-gradient(135deg, #ffffff 0%, #f5f5f5 100%); color: #1c1c1c; border-radius: 12px 12px 0 0; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0;">
+      <h2 style="margin: 0; font-size: 24px; font-weight: 700;">Select Your Service</h2>
+      <span onclick="closeServiceModal()" style="color: #1c1c1c; font-size: 32px; font-weight: bold; cursor: pointer; line-height: 24px; transition: transform 0.2s;" onmouseover="this.style.transform='scale(1.2)'" onmouseout="this.style.transform='scale(1)'">&times;</span>
+    </div>
+    <div style="padding: 30px; overflow-y: auto; flex: 1;" id="serviceModalContent">
+      <!-- HAIRCUTS Section -->
+      <div class="service-category" style="margin-bottom: 35px;">
+        <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 20px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">Haircuts</h3>
+        <div class="service-grid" style="display: grid; gap: 15px;">
+          <div class="service-item" onclick="selectService('Student Haircut', 300, 'Discounted haircut')" style="padding: 20px; background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#f8f9fa'; this.style.borderColor='#e0e0e0'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Student Haircut</div>
+                <div style="font-size: 13px; color: #666;">Discounted haircut</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱300</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Haircut', 350, 'A Haircut and style of your choice')" style="padding: 20px; background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#f8f9fa'; this.style.borderColor='#e0e0e0'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Haircut</div>
+                <div style="font-size: 13px; color: #666;">A Haircut and style of your choice</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱350</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Beard Trim', 250, 'Beard trimming service')" style="padding: 20px; background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#f8f9fa'; this.style.borderColor='#e0e0e0'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Beard Trim</div>
+                <div style="font-size: 13px; color: #666;">Beard trimming service</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱250</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Beard Shave', 250, 'Complete beard shaving')" style="padding: 20px; background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#f8f9fa'; this.style.borderColor='#e0e0e0'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Beard Shave</div>
+                <div style="font-size: 13px; color: #666;">Complete beard shaving</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱250</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Braids and Cornrows', 800, 'Braids and cornrows styling - minimum')" style="padding: 20px; background: #f8f9fa; border: 2px solid #e0e0e0; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#f8f9fa'; this.style.borderColor='#e0e0e0'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Braids and Cornrows</div>
+                <div style="font-size: 13px; color: #666;">Braids and cornrows styling <span style="font-style: italic;">(minimum)</span></div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱800</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PACKAGES Section -->
+      <div class="service-category" style="margin-bottom: 35px;">
+        <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 20px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">Packages</h3>
+        <div class="service-grid" style="display: grid; gap: 15px;">
+          <div class="service-item" onclick="selectService('Good One', 350, 'Haircut, Shampoo, Grooming, Cold towel, Hair tonic')" style="padding: 20px; background: #fff6e6; border: 2px solid #ffd966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#fff6e6'; this.style.borderColor='#ffd966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Good One</div>
+                <div style="font-size: 13px; color: #666;">Haircut, Shampoo, Grooming, Cold towel, Hair tonic</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱350</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Cavite Routine', 450, 'HC, Hot towel, Shampoo, Groom, Dry Shave, Hair Tonic')" style="padding: 20px; background: #fff6e6; border: 2px solid #ffd966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#fff6e6'; this.style.borderColor='#ffd966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Cavite Routine</div>
+                <div style="font-size: 13px; color: #666;">HC, Hot towel, Shampoo, Groom, Dry Shave, Hair Tonic</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱450</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('I\'m Fly', 550, 'HC, Hot towel, Shampoo, Groom, Wet shave, Hair Tonic')" style="padding: 20px; background: #fff6e6; border: 2px solid #ffd966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#fff6e6'; this.style.borderColor='#ffd966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">I'm Fly</div>
+                <div style="font-size: 13px; color: #666;">HC, Hot towel, Shampoo, Groom, Wet shave, Hair Tonic</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱550</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Stunner', 799, 'HC, Cold towel, Shampoo, Groom, Hair tonic, Facial Scrub, Black Mask')" style="padding: 20px; background: #fff6e6; border: 2px solid #ffd966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#fff6e6'; this.style.borderColor='#ffd966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Stunner</div>
+                <div style="font-size: 13px; color: #666;">HC, Cold towel, Shampoo, Groom, Hair tonic, Facial Scrub, Black Mask</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱799</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Braids and Cornrows Package', 999, 'B&C, HC, Cold towel - minimum')" style="padding: 20px; background: #fff6e6; border: 2px solid #ffd966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='#fff6e6'; this.style.borderColor='#ffd966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Braids and Cornrows</div>
+                <div style="font-size: 13px; color: #666;">B&C, HC, Cold towel <span style="font-style: italic;">(minimum)</span></div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱999</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VIP PACKAGE Section -->
+      <div class="service-category" style="margin-bottom: 35px;">
+        <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 20px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">VIP Package</h3>
+        <div class="service-grid" style="display: grid; gap: 15px;">
+          <div class="service-item" onclick="selectService('Lavish', 899, 'HC, Cold towel, Shampoo, Groom, F. magnesium, Hair tonic, Scalp Massage')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Lavish</div>
+                <div style="font-size: 13px; color: #666;">HC, Cold towel, Shampoo, Groom, F. magnesium, Hair tonic, Scalp Massage</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱899</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('Well Kept', 899, 'HC, Cold towel, Shampoo, Groom, Hot Spa, Scalp Massage')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Well Kept</div>
+                <div style="font-size: 13px; color: #666;">HC, Cold towel, Shampoo, Groom, Hot Spa, Scalp Massage</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱899</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('YOLO', 1100, 'Haircut, Shampoo, Cold Towel, Hair Color')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">YOLO</div>
+                <div style="font-size: 13px; color: #666;">Haircut, Shampoo, Cold Towel, Hair Color</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱1,100</div>
+            </div>
+          </div>
+          <div class="service-item" onclick="selectService('I\'m Boss', 1499, 'HC, Shampoo, Cold Towel, Facial Scrub, Facial Moisturizer, Black Mask, Hair Tonic, 30mins massage')" style="padding: 20px; background: linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%); border: 2px solid #ff9966; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'" onmouseout="this.style.background='linear-gradient(135deg, #fff9f0 0%, #ffe8d6 100%)'; this.style.borderColor='#ff9966'; this.style.boxShadow='none'">
+            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+              <div style="flex: 1;">
+                <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">I'm Boss</div>
+                <div style="font-size: 13px; color: #666;">HC, Shampoo, Cold Towel, Facial Scrub, Facial Moisturizer, Black Mask, Hair Tonic, 30mins massage</div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱1,499</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- OTHER SERVICES Section (Add-ons) -->
+      <div class="service-category">
+        <h3 style="font-size: 22px; font-weight: 700; color: #d4af37; margin: 0 0 10px 0; padding-bottom: 10px; border-bottom: 3px solid #d4af37; text-transform: uppercase; letter-spacing: 1px;">Additional Services</h3>
+        <p style="font-size: 14px; color: #666; margin: 0 0 20px 0; font-style: italic;">✨ Add these to any service above</p>
+        <div class="service-grid" style="display: grid; gap: 15px;">
+          <div class="addon-item" data-addon="eyebrow" onclick="toggleAddon('eyebrow', 199, 'Eyebrow shaving service')" style="padding: 20px; background: #f0f8ff; border: 2px solid #b3d9ff; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="if(!this.classList.contains('selected')) { this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'; }" onmouseout="if(!this.classList.contains('selected')) { this.style.background='#f0f8ff'; this.style.borderColor='#b3d9ff'; this.style.boxShadow='none'; }">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div class="addon-checkbox-wrapper" style="flex: 1;">
+                <div class="addon-checkbox-icon"></div>
+                <div>
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Eyebrow Shaving</div>
+                  <div style="font-size: 13px; color: #666;">Eyebrow shaving service</div>
+                </div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱199</div>
+            </div>
+          </div>
+          <div class="addon-item" data-addon="hairart" onclick="toggleAddon('hairart', 199, 'Hair art design - minimum')" style="padding: 20px; background: #f0f8ff; border: 2px solid #b3d9ff; border-radius: 10px; cursor: pointer; transition: all 0.3s;" onmouseover="if(!this.classList.contains('selected')) { this.style.background='#fff'; this.style.borderColor='#1c1c1c'; this.style.boxShadow='0 4px 12px rgba(28,28,28,0.2)'; }" onmouseout="if(!this.classList.contains('selected')) { this.style.background='#f0f8ff'; this.style.borderColor='#b3d9ff'; this.style.boxShadow='none'; }">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div class="addon-checkbox-wrapper" style="flex: 1;">
+                <div class="addon-checkbox-icon"></div>
+                <div>
+                  <div style="font-weight: 700; font-size: 18px; color: #333; margin-bottom: 6px;">Hair Art</div>
+                  <div style="font-size: 13px; color: #666;">Hair art design <span style="font-style: italic;">(minimum)</span></div>
+                </div>
+              </div>
+              <div style="font-weight: 700; font-size: 22px; color: #1c1c1c;">₱199</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Confirm Selection Button -->
+      <div style="margin-top: 30px; text-align: center; padding-top: 20px; border-top: 2px solid #e0e0e0;">
+        <button onclick="confirmServiceSelection()" style="background: linear-gradient(135deg, #ffffff 0%, #f5f5f5 100%); color: #1c1c1c; border: 2px solid #e0e0e0; padding: 15px 40px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; box-shadow: 0 4px 12px rgba(28,28,28,0.3); transition: transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
+          Confirm Selection
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.select-service-btn {
+  width: 100%;
+  padding: 15px 20px;
+  background: #fff;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 15px;
+  transition: all 0.2s;
+}
+
+.select-service-btn:hover {
+  border-color: #1c1c1c;
+  background: #f8f9fa;
+}
+
+.service-btn-text {
+  color: #666;
+  font-weight: 500;
+}
+
+.service-btn-arrow {
+  color: #1c1c1c;
+  font-size: 12px;
+}
+
+.service-item {
+  position: relative;
+}
+
+.addon-checkbox-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.addon-checkbox {
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  accent-color: #1c1c1c;
+}
+
+.addon-item {
+  cursor: pointer;
+  user-select: none;
+}
+
+.addon-item.selected {
+  background: #e8f5e9 !important;
+  border-color: #4caf50 !important;
+  box-shadow: 0 0 0 3px rgba(76, 175, 80, 0.2) !important;
+}
+
+.addon-item .addon-checkbox-icon {
+  width: 24px;
+  height: 24px;
+  border: 2px solid #ccc;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.3s;
+}
+
+.addon-item.selected .addon-checkbox-icon {
+  background: #4caf50;
+  border-color: #4caf50;
+}
+
+.addon-item .addon-checkbox-icon::after {
+  content: '✓';
+  color: #1c1c1c;
+  font-size: 16px;
+  font-weight: bold;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.addon-item.selected .addon-checkbox-icon::after {
+  opacity: 1;
+}
+</style>
+
+<script>
+let currentPersonForService = null;
+let selectedAddons = {}; // Store add-ons per person: { personNumber: { eyebrow: true/false, hairart: true/false } }
+
+function openServiceModal(personNumber) {
+  // Ensure personNumber is a string for consistent key usage
+  currentPersonForService = String(personNumber);
+  
+  console.log('openServiceModal - personNumber:', personNumber, 'type:', typeof personNumber, 'as string:', currentPersonForService);
+  
+  // Initialize addons if not exists
+  if (!selectedAddons[currentPersonForService]) {
+    selectedAddons[currentPersonForService] = { eyebrow: false, hairart: false };
+  }
+  
+  console.log('openServiceModal - selectedAddons:', selectedAddons);
+  console.log('openServiceModal - current person addons:', selectedAddons[currentPersonForService]);
+  
+  document.getElementById('serviceModal').style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  
+  // Reset addon selections visually when opening
+  setTimeout(() => {
+    const addons = document.querySelectorAll('.addon-item');
+    addons.forEach(addon => {
+      const addonType = addon.getAttribute('data-addon');
+      if (addonType) {
+        if (selectedAddons[currentPersonForService][addonType]) {
+          addon.classList.add('selected');
+        } else {
+          addon.classList.remove('selected');
+        }
+      }
+    });
+  }, 10);
+}
+
+function closeServiceModal() {
+  document.getElementById('serviceModal').style.display = 'none';
+  document.body.style.overflow = 'auto';
+  currentPersonForService = null;
+}
+
+function selectService(serviceName, price, description) {
+  if (currentPersonForService === null) return;
+  
+  // Store main service selection (don't close modal)
+  const serviceInput = document.querySelector(`.person-service[data-person="${currentPersonForService}"]`);
+  const priceInput = document.querySelector(`.person-service-price[data-person="${currentPersonForService}"]`);
+  
+  if (serviceInput) serviceInput.value = serviceName;
+  if (priceInput) priceInput.value = price;
+  
+  // Visual feedback - highlight selected service temporarily
+  document.querySelectorAll('.service-item').forEach(item => {
+    item.style.outline = 'none';
+  });
+  event.target.closest('.service-item').style.outline = '3px solid #4caf50';
+  setTimeout(() => {
+    event.target.closest('.service-item').style.outline = 'none';
+  }, 1000);
+}
+
+function toggleAddon(addonType, price, description) {
+  if (currentPersonForService === null) return;
+  
+  console.log('toggleAddon - addonType:', addonType, 'currentPersonForService:', currentPersonForService);
+  
+  // Initialize if not exists
+  if (!selectedAddons[currentPersonForService]) {
+    selectedAddons[currentPersonForService] = { eyebrow: false, hairart: false };
+  }
+  
+  // Toggle the addon
+  selectedAddons[currentPersonForService][addonType] = !selectedAddons[currentPersonForService][addonType];
+  
+  console.log('toggleAddon - after toggle, selectedAddons:', selectedAddons);
+  console.log('toggleAddon - current person addons:', selectedAddons[currentPersonForService]);
+  
+  // Update visual state using data-addon attribute
+  const addonElement = document.querySelector(`.addon-item[data-addon="${addonType}"]`);
+  if (addonElement) {
+    if (selectedAddons[currentPersonForService][addonType]) {
+      addonElement.classList.add('selected');
+    } else {
+      addonElement.classList.remove('selected');
+    }
+  }
+}
+
+function confirmServiceSelection() {
+  if (currentPersonForService === null) return;
+  
+  const serviceInput = document.querySelector(`.person-service[data-person="${currentPersonForService}"]`);
+  const priceInput = document.querySelector(`.person-service-price[data-person="${currentPersonForService}"]`);
+  
+  const mainService = serviceInput?.value || '';
+  const mainPrice = parseFloat(priceInput?.value || 0);
+  
+  if (!mainService) {
+    showAlertModal('Please select a main service first!', 'Service Required');
+    return;
+  }
+  
+  // Check if Student Haircut is selected and show/hide student ID upload
+  const studentIdBox = document.getElementById(`studentIdBox-${currentPersonForService}`);
+  if (studentIdBox) {
+    if (mainService === 'Student Haircut') {
+      studentIdBox.style.display = 'block';
+    } else {
+      studentIdBox.style.display = 'none';
+      // Clear student ID if switching away from Student Haircut
+      const fileInput = document.querySelector(`.student-id-file[data-person="${currentPersonForService}"]`);
+      const preview = document.getElementById(`studentIdPreview-${currentPersonForService}`);
+      if (fileInput) fileInput.value = '';
+      if (preview) preview.style.display = 'none';
+    }
+  }
+  
+  // Calculate total with addons
+  let totalPrice = mainPrice;
+  let serviceDescription = mainService;
+  let addonsText = [];
+  
+  if (selectedAddons[currentPersonForService]?.eyebrow) {
+    totalPrice += 199;
+    addonsText.push('Eyebrow Shaving');
+  }
+  
+  if (selectedAddons[currentPersonForService]?.hairart) {
+    totalPrice += 199;
+    addonsText.push('Hair Art');
+  }
+  
+  // Build full service description
+  if (addonsText.length > 0) {
+    serviceDescription = `${mainService} + ${addonsText.join(' + ')}`;
+  }
+  
+  // Update button text
+  const btnText = document.getElementById(`serviceBtnText-${currentPersonForService}`);
+  if (btnText) btnText.textContent = serviceDescription;
+  
+  // Update price input with total
+  if (priceInput) priceInput.value = totalPrice;
+  
+  // Update selected service display
+  const selectedDisplay = document.getElementById(`selectedServiceDisplay-${currentPersonForService}`);
+  const serviceName_elem = document.getElementById(`selectedServiceName-${currentPersonForService}`);
+  const serviceDesc = document.getElementById(`selectedServiceDesc-${currentPersonForService}`);
+  const servicePrice = document.getElementById(`selectedServicePrice-${currentPersonForService}`);
+  
+  if (selectedDisplay) selectedDisplay.style.display = 'block';
+  if (serviceName_elem) serviceName_elem.textContent = serviceDescription;
+  if (serviceDesc) {
+    let descText = mainService;
+    if (addonsText.length > 0) {
+      descText += ` with ${addonsText.join(' and ')}`;
+    }
+    serviceDesc.textContent = descText;
+  }
+  if (servicePrice) servicePrice.textContent = `₱${totalPrice.toLocaleString()}`;
+  
+  // Update booking summary
+  updateBookingSummary();
+  
+  // Close modal
+  closeServiceModal();
+}
+
+// Close modal when clicking outside
+window.addEventListener('click', function(event) {
+  const modal = document.getElementById('serviceModal');
+  if (event.target === modal) {
+    closeServiceModal();
+  }
+});
+</script>
+
+<!-- Sticky Chat Feature -->
+<div class="chat-widget">
+  <div class="chat-button" id="chatButton">
+    <img src="images/chat.png" alt="Chat">
+    <div class="chat-tooltip">Spruce Barbershop</div>
+  </div>
+  
+  <div class="chat-window" id="chatWindow" style="display: none;">
+    <div class="chat-header">
+      <div class="chat-header-info">
+        <div>
+          <h4>Spruce Barbershop</h4>
+          <span class="chat-status">Online</span>
+        </div>
+      </div>
+      <button class="chat-close" id="chatClose">&times;</button>
+    </div>
+    
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-welcome">
+        <p>Welcome! How can we help you today?</p>
+      </div>
+    </div>
+    
+    <div class="chat-image-preview" id="chatImagePreview" style="display: none;">
+      <div class="preview-container">
+        <img id="chatPreviewImg" src="" alt="Preview">
+        <button class="remove-preview" id="chatRemovePreview">&times;</button>
+      </div>
+    </div>
+    <div class="chat-input-area">
+      <input type="file" id="chatImageInput" accept="image/png,image/jpeg,image/jpg" style="display: none;">
+      <button id="chatAttachBtn" title="Attach image">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <input type="text" id="chatInput" placeholder="Type your message..." maxlength="500">
+      <button id="chatSend">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+          <path d="M22 2L11 13M22 2L15 22L11 13M22 2L2 9L11 13" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<style>
+.chat-widget {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 9999;
+}
+
+.chat-button {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: #1c1c1c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  transition: transform 0.3s, box-shadow 0.3s;
+  position: relative;
+}
+
+.chat-button:hover {
+  transform: scale(1.05);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+
+.chat-button img {
+  width: 30px;
+  height: 30px;
+  filter: brightness(0) invert(1);
+}
+
+.chat-tooltip {
+  position: absolute;
+  right: 70px;
+  background: #1c1c1c;
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s, visibility 0.3s;
+  font-size: 14px;
+}
+
+.chat-button:hover .chat-tooltip {
+  opacity: 1;
+  visibility: visible;
+}
+
+.chat-window {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  width: 350px;
+  height: 500px;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  animation: slideUp 0.3s ease;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chat-header {
+  background: #1c1c1c;
+  color: white;
+  padding: 15px;
+  border-radius: 12px 12px 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chat-header-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chat-header-info h4 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.chat-status {
+  font-size: 12px;
+  color: #4caf50;
+}
+
+.chat-close {
+  background: none;
+  border: none;
+  color: white;
+  font-size: 28px;
+  cursor: pointer;
+  padding: 0;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: opacity 0.3s;
+}
+
+.chat-close:hover {
+  opacity: 0.7;
+}
+
+.chat-messages {
+  flex: 1;
+  padding: 15px;
+  overflow-y: auto;
+  background: #f5f5f5;
+}
+
+.chat-welcome {
+  text-align: center;
+  color: #666;
+  font-size: 14px;
+  margin: 20px 0;
+}
+
+.chat-message {
+  margin-bottom: 15px;
+  display: flex;
+  gap: 8px;
+}
+
+.chat-message.user {
+  flex-direction: row-reverse;
+}
+
+.chat-message-content {
+  max-width: 70%;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.chat-message-content img {
+  max-width: 200px;
+  max-height: 200px;
+  border-radius: 8px;
+  margin-top: 5px;
+  cursor: pointer;
+}
+
+.chat-message.admin .chat-message-content {
+  background: white;
+  color: #333;
+  border-bottom-left-radius: 4px;
+}
+
+.chat-message.user .chat-message-content {
+  background: #1c1c1c;
+  color: white;
+  border-bottom-right-radius: 4px;
+}
+
+.chat-message-time {
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
+  text-align: right;
+}
+
+.chat-message.admin .chat-message-time {
+  text-align: left;
+}
+
+.chat-image-preview {
+  padding: 10px 15px;
+  background: #f5f5f5;
+  border-top: 1px solid #e0e0e0;
+}
+
+.preview-container {
+  position: relative;
+  display: inline-block;
+}
+
+.preview-container img {
+  max-width: 150px;
+  max-height: 150px;
+  border-radius: 8px;
+  border: 2px solid #1c1c1c;
+}
+
+.remove-preview {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #ff4444;
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-preview:hover {
+  background: #cc0000;
+}
+
+.chat-input-area {
+  padding: 15px;
+  background: white;
+  border-top: 1px solid #e0e0e0;
+  display: flex;
+  gap: 10px;
+  border-radius: 0 0 12px 12px;
+}
+
+.chat-input-area input {
+  flex: 1;
+  padding: 10px 15px;
+  border: 1px solid #e0e0e0;
+  border-radius: 20px;
+  font-size: 14px;
+  outline: none;
+}
+
+.chat-input-area input:focus {
+  border-color: #1c1c1c;
+}
+
+.chat-input-area button {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #1c1c1c;
+  border: none;
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.3s;
+}
+
+.chat-input-area button:hover {
+  background: #333;
+}
+
+.chat-input-area button:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+</style>
+
+<script>
+// Chat functionality
+(function() {
+  const chatButton = document.getElementById('chatButton');
+  const chatWindow = document.getElementById('chatWindow');
+  const chatClose = document.getElementById('chatClose');
+  const chatInput = document.getElementById('chatInput');
+  const chatSend = document.getElementById('chatSend');
+  const chatMessages = document.getElementById('chatMessages');
+  const chatImageInput = document.getElementById('chatImageInput');
+  const chatAttachBtn = document.getElementById('chatAttachBtn');
+  const chatImagePreview = document.getElementById('chatImagePreview');
+  const chatPreviewImg = document.getElementById('chatPreviewImg');
+  const chatRemovePreview = document.getElementById('chatRemovePreview');
+  
+  let isOpen = false;
+  let selectedImage = null;
+  
+  // Toggle chat window
+  chatButton.addEventListener('click', () => {
+    isOpen = !isOpen;
+    if (isOpen) {
+      chatWindow.style.display = 'flex';
+      chatButton.style.display = 'none';
+      loadChatMessages();
+      chatInput.focus();
+    }
+  });
+  
+  chatClose.addEventListener('click', () => {
+    isOpen = false;
+    chatWindow.style.display = 'none';
+    chatButton.style.display = 'flex';
+    clearImagePreview();
+  });
+  
+  // Attach button click
+  chatAttachBtn.addEventListener('click', () => {
+    chatImageInput.click();
+  });
+  
+  // Image selection
+  chatImageInput.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        showAlertModal('Image size must be less than 5MB', 'File Too Large');
+        return;
+      }
+      selectedImage = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        chatPreviewImg.src = e.target.result;
+        chatImagePreview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+  });
+  
+  // Remove preview
+  chatRemovePreview.addEventListener('click', () => {
+    clearImagePreview();
+  });
+  
+  // Clear image preview
+  function clearImagePreview() {
+    selectedImage = null;
+    chatImageInput.value = '';
+    chatPreviewImg.src = '';
+    chatImagePreview.style.display = 'none';
+  }
+  
+  // Load chat messages
+  async function loadChatMessages() {
+    try {
+      const userEmail = localStorage.getItem('customerEmail') || localStorage.getItem('userEmail');
+      
+      if (!userEmail) return;
+      
+      const { data: messages, error } = await supabaseClient
+        .from('chat_messages')
+        .select('*')
+        .eq('customer_email', userEmail)
+        .order('created_at', { ascending: true });
+      
+      if (error) {
+        console.error('Error loading messages:', error);
+        return;
+      }
+      
+      // Clear previous messages except welcome
+      const welcome = chatMessages.querySelector('.chat-welcome');
+      chatMessages.innerHTML = '';
+      if (messages.length === 0) {
+        chatMessages.appendChild(welcome);
+      }
+      
+      messages.forEach(msg => {
+        appendMessage(msg.message, msg.sender_type, msg.created_at, false, msg.image_url);
+      });
+      
+      scrollToBottom();
+    } catch (err) {
+      console.error('Error:', err);
+    }
+  }
+  
+  // Send message
+  async function sendMessage() {
+    const message = chatInput.value.trim();
+    if (!message && !selectedImage) return;
+    
+    const userEmail = localStorage.getItem('customerEmail') || localStorage.getItem('userEmail');
+    const userName = localStorage.getItem('customerName') || 'Customer';
+    
+    if (!userEmail) {
+      showAlertModal('Please login to use chat.', 'Login Required');
+      return;
+    }
+    
+    try {
+      let imageUrl = null;
+      
+      // Upload image if selected
+      if (selectedImage) {
+        const fileName = `chat-${Date.now()}-${selectedImage.name}`;
+        const { data: uploadData, error: uploadError } = await supabaseClient.storage
+          .from('chat-images')
+          .upload(fileName, selectedImage);
+        
+        if (uploadError) {
+          console.error('Error uploading image:', uploadError);
+          showAlertModal('Failed to upload image. Please try again.', 'Error');
+          return;
+        }
+        
+        // Get public URL
+        const { data: urlData } = supabaseClient.storage
+          .from('chat-images')
+          .getPublicUrl(fileName);
+        
+        imageUrl = urlData.publicUrl;
+      }
+      
+      // Add to database
+      const { data, error } = await supabaseClient
+        .from('chat_messages')
+        .insert([{
+          customer_email: userEmail,
+          customer_name: userName,
+          message: message || '📷 Image',
+          sender_type: 'customer',
+          is_read: false,
+          image_url: imageUrl
+        }])
+        .select()
+        .single();
+      
+      if (error) {
+        console.error('Error sending message:', error);
+        showAlertModal('Failed to send message. Please try again.', 'Error');
+        return;
+      }
+      
+      // Clear input
+      chatInput.value = '';
+      clearImagePreview();
+      
+      // Append to UI
+      appendMessage(message || '📷 Image', 'customer', new Date(), true, imageUrl);
+      scrollToBottom();
+      
+    } catch (err) {
+      console.error('Error:', err);
+      showAlertModal('Failed to send message.', 'Error');
+    }
+  }
+  
+  // Append message to UI
+  function appendMessage(message, senderType, timestamp, isNew, imageUrl = null) {
+    const messageDiv = document.createElement('div');
+    messageDiv.className = `chat-message ${senderType === 'customer' ? 'user' : 'admin'}`;
+    
+    const time = new Date(timestamp);
+    const timeStr = time.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    
+    let imageHTML = '';
+    if (imageUrl) {
+      imageHTML = `<img src="${imageUrl}" alt="Attached image" onclick="window.open('${imageUrl}', '_blank')" style="display: block;">`;
+    }
+    
+    messageDiv.innerHTML = `
+      <div class="chat-message-content">
+        ${message}
+        ${imageHTML}
+        <div class="chat-message-time">${timeStr}</div>
+      </div>
+    `;
+    
+    chatMessages.appendChild(messageDiv);
+  }
+  
+  function scrollToBottom() {
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+  
+  // Event listeners
+  chatSend.addEventListener('click', sendMessage);
+  chatInput.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') {
+      sendMessage();
+    }
+  });
+  
+  // Poll for new messages every 5 seconds
+  setInterval(() => {
+    if (isOpen) {
+      loadChatMessages();
+    }
+  }, 5000);
+})();
+</script>
+
+</body>
+</html>
+
+

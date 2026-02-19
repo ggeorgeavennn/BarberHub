@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub - Spruce Barbershop</title>
+  <link rel="stylesheet" href="css/dashboard.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Spruce Barbershop</span>
+      </div>
+    </div>
+    <div class="nav-center">
+      <a href="#location" class="nav-link">Location</a>
+      <a href="#schedules" class="nav-link">Schedules</a>
+      <a href="#about" class="nav-link">About</a>
+    </div>
+    <div class="nav-right">
+      <a href="index.html" class="signin-btn" id="signinBtn">Login</a>
+      <a href="register.html" class="signin-btn" id="signupBtn">Sign Up</a>
+      <button id="logoutBtn" class="logout-btn" style="display: none;">Logout</button>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-container">
+      <img src="images/Spruce.jpg" alt="Barbershop" class="hero-image">
+      <div class="hero-text">
+        <h2>Welcome to Spruce Barbershop</h2>
+        <p>Professional grooming services with easy online booking</p>
+        <a href="index.html" class="book-now-btn">Book Now</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Location Section -->
+  <section id="location" class="location-section">
+    <div class="container">
+      <h2>Where are we located?</h2>
+      <div class="location-content">
+        <div class="map-container">
+          <img src="images/maps.png" alt="Barbershop Location Map" class="map-image">
+        </div>
+        <div class="location-info">
+          <p class="address">23 Zabarte Rd, Novaliches, Quezon City, 1124 Metro Manila</p>
+          <a href="https://google.com/maps?um=1&ie=UTF-8&fb=1&gl=ph&sa=X&geocode=KUPM3N2fsZczMSG4Yba76Rxg&daddr=23+Zabarte+Rd,+Novaliches,+Quezon+City,+1124+Metro+Manila" 
+             target="_blank" class="location-link">
+            <img src="images/location.png" alt="Location Icon" class="location-icon">
+            View on Google Maps
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Barber Schedule Section -->
+  <section id="schedules" class="schedule-section">
+    <div class="container">
+      <h2>Barber's Regular Schedules</h2>
+      <div id="barberSchedulesContainer" class="barber-schedules">
+        <!-- Barber cards will be dynamically loaded here -->
+        <p style="text-align: center; color: #666;">Loading barber schedules...</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- About Us Section -->
+  <section id="about" class="about-section">
+    <div class="container">
+      <h2>About Us</h2>
+      <div class="about-content">
+        <p>Welcome to Spruce Barbershop, your premier destination for professional grooming services in Novaliches, Quezon City. With years of experience and a commitment to excellence, we provide top-quality haircuts, styling, and grooming services for men of all ages.</p>
+        
+        <p>Our skilled barbers are dedicated to delivering personalized service that meets your unique style preferences. Whether you're looking for a classic cut, modern styling, or traditional grooming services, we've got you covered.</p>
+        
+        <p>At Spruce Barbershop, we believe that looking good and feeling confident starts with great grooming. Visit us today and experience the difference that professional barbering makes.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-section">
+          <h3>Contact Us</h3>
+          <p>Phone: 0927 636 2649</p>
+          <p>Email: partnershipdna02@gmail.com</p>
+        </div>
+        
+        <div class="footer-section">
+          <h3>Follow Us</h3>
+          <div class="social-links">
+            <a href="https://www.facebook.com/profile.php?id=61557895063072" target="_blank" class="social-link">
+              <img src="images/facebook.png" alt="Facebook" class="social-icon">
+            </a>
+            <a href="https://www.instagram.com/sprucebarbershopandtattoo/" target="_blank" class="social-link">
+              <img src="images/instagram.png" alt="Instagram" class="social-icon">
+            </a>
+          </div>
+        </div>
+        
+        <div class="footer-section">
+          <h3>Location</h3>
+          <p>23 Zabarte Rd, Novaliches</p>
+          <p>Quezon City, 1124 Metro Manila</p>
+        </div>
+        
+        <div class="footer-section">
+          <h3>Legal</h3>
+          <button class="terms-btn-footer" onclick="openTermsModal()">Terms & Conditions</button>
+        </div>
+      </div>
+      
+      <div class="footer-bottom">
+        <p>&copy; 2024 Spruce Barbershop. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Terms and Conditions Modal -->
+  <div id="termsModal" class="terms-modal">
+    <div class="terms-modal-content">
+      <div class="terms-header">
+        <h2>Terms and Conditions</h2>
+        <span class="terms-close" onclick="closeTermsModal()">&times;</span>
+      </div>
+      <div class="terms-body">
+        <div class="terms-section">
+          <h3>1. Payment Terms</h3>
+          <p>All payments must be made in full at the time of service. We accept cash and major online payment systems.</p>
+        </div>
+        <div class="terms-section">
+          <h3>2. Cancellation Policy</h3>
+          <p>Please provide at least 24 hours notice for cancellations. Late cancellations will not be accepted and downpayment will be forfeited.</p>
+        </div>
+        <div class="terms-section">
+          <h3>3. Service Terms</h3>
+          <p>Services are provided as scheduled. Any changes to appointments must be communicated in advance atleast 12 hours before the scheduled appointment.</p>
+        </div>
+        <div class="terms-section">
+          <h3>4. Liability</h3>
+          <p>Spruce Barbershop is not liable for any allergic reactions or injuries resulting from services.</p>
+        </div>
+        <div class="terms-section">
+          <h3>5. Privacy Policy</h3>
+          <p>Your personal information is kept confidential and used only for booking and service purposes.</p>
+        </div>
+        <div class="terms-section">
+          <h3>6. General Terms</h3>
+          <p>By using our services, you agree to these terms and conditions.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // Clear any existing login state on page load (for fresh start)
+  function clearLoginState() {
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('userType');
+    localStorage.removeItem('userId');
+  }
+
+  // Check login status on page load
+  function checkLoginStatus() {
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    const signinBtn = document.getElementById('signinBtn');
+    const signupBtn = document.getElementById('signupBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    
+    if (isLoggedIn) {
+      signinBtn.style.display = 'none';
+      signupBtn.style.display = 'none';
+      logoutBtn.style.display = 'block';
+    } else {
+      signinBtn.style.display = 'block';
+      signupBtn.style.display = 'block';
+      logoutBtn.style.display = 'none';
+    }
+  }
+
+  // Clear login state and check status when page loads
+  clearLoginState();
+  checkLoginStatus();
+
+  // Check for customer login from URL parameters
+  function checkCustomerLogin() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const customerLogin = urlParams.get('login');
+    
+    if (customerLogin === 'success') {
+      // Customer successfully logged in, set login state
+      localStorage.setItem('isLoggedIn', 'true');
+      localStorage.setItem('userType', 'customer');
+      localStorage.setItem('userId', 'customer');
+      checkLoginStatus();
+      
+      // Clean up URL
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }
+
+  // Check for customer login on page load
+  checkCustomerLogin();
+
+  // Logout button
+  const logoutBtn = document.getElementById('logoutBtn');
+
+  // Logout button
+  logoutBtn.addEventListener('click', () => {
+    // Clear login state
+    localStorage.removeItem('isLoggedIn');
+    localStorage.removeItem('userType');
+    localStorage.removeItem('userId');
+    
+    // Update UI
+    checkLoginStatus();
+    
+    // Redirect to dashboard
+    window.location.href = 'dashboard.html';
+  });
+
+  // Toggle barber schedule function
+  function toggleSchedule(barberId) {
+    const scheduleContent = document.getElementById(barberId + '-schedule');
+    const toggleIcon = document.querySelector(`[onclick="toggleSchedule('${barberId}')"] .toggle-icon`);
+    
+    if (scheduleContent.style.display === 'none' || scheduleContent.style.display === '') {
+      scheduleContent.style.display = 'block';
+      toggleIcon.textContent = '▲';
+    } else {
+      scheduleContent.style.display = 'none';
+      toggleIcon.textContent = '▼';
+    }
+  }
+
+  // Load barber schedules from database
+  async function loadBarberSchedules() {
+    try {
+      const { data: barbers, error } = await supabaseClient
+        .from('barbers')
+        .select('*')
+        .eq('status', 'active')
+        .order('id');
+
+      if (error) {
+        console.error('Error loading barber schedules:', error);
+        document.getElementById('barberSchedulesContainer').innerHTML = '<p style="text-align: center; color: #f44336;">Failed to load schedules.</p>';
+        return;
+      }
+
+      if (!barbers || barbers.length === 0) {
+        document.getElementById('barberSchedulesContainer').innerHTML = '<p style="text-align: center; color: #666;">No barbers available at the moment.</p>';
+        return;
+      }
+
+      const container = document.getElementById('barberSchedulesContainer');
+      container.innerHTML = '';
+
+      const dayLabels = {
+        'monday': 'Monday',
+        'tuesday': 'Tuesday',
+        'wednesday': 'Wednesday',
+        'thursday': 'Thursday',
+        'friday': 'Friday',
+        'saturday': 'Saturday',
+        'sunday': 'Sunday'
+      };
+
+      barbers.forEach(barber => {
+        const barberCard = document.createElement('div');
+        barberCard.className = 'barber-card';
+        
+        // Parse schedule
+        let schedule = {};
+        try {
+          schedule = barber.schedule ? (typeof barber.schedule === 'string' ? JSON.parse(barber.schedule) : barber.schedule) : {};
+        } catch (e) {
+          console.error('Error parsing schedule for', barber.name, e);
+          // Default schedule if parsing fails
+          schedule = {
+            monday: {start: '10:00AM', end: '9:00PM'},
+            tuesday: {start: '10:00AM', end: '9:00PM'},
+            wednesday: {start: '10:00AM', end: '9:00PM'},
+            thursday: {start: '10:00AM', end: '9:00PM'},
+            friday: {start: '10:00AM', end: '9:00PM'},
+            saturday: {start: '10:00AM', end: '9:00PM'},
+            sunday: {start: '10:00AM', end: '9:00PM'}
+          };
+        }
+
+        // Build schedule grid HTML
+        let scheduleGridHTML = '';
+        Object.keys(dayLabels).forEach(day => {
+          const dayLabel = dayLabels[day];
+          let timeText = 'Not Available';
+          
+          if (schedule[day]) {
+            timeText = `${schedule[day].start} - ${schedule[day].end}`;
+          }
+          
+          scheduleGridHTML += `
+            <div class="day">${dayLabel}</div>
+            <div class="time">${timeText}</div>
+          `;
+        });
+
+        barberCard.innerHTML = `
+          <div class="barber-header" onclick="toggleSchedule('${barber.id}')">
+            <div class="barber-info">
+              <img src="${barber.profile_image_url || 'images/User.png'}" alt="${barber.name}" class="barber-image">
+              <div class="barber-info-text">
+                <h3>${barber.name}</h3>
+                <div class="star-rating">
+                  <span class="stars" id="barber-${barber.id}-stars">☆☆☆☆☆</span>
+                  <span class="rating-text" id="barber-${barber.id}-rating">No ratings yet</span>
+                </div>
+                <div class="feedback-highlight" id="barber-${barber.id}-feedback">No feedback yet</div>
+              </div>
+            </div>
+            <span class="toggle-icon">▼</span>
+          </div>
+          <div class="schedule-content" id="${barber.id}-schedule" style="display: none;">
+            <div class="schedule-grid">
+              ${scheduleGridHTML}
+            </div>
+          </div>
+        `;
+        
+        container.appendChild(barberCard);
+      });
+
+      // Load ratings and feedback for each barber
+      await loadBarberRatingsAndFeedback(barbers);
+    } catch (err) {
+      console.error('Unexpected error loading schedules:', err);
+      document.getElementById('barberSchedulesContainer').innerHTML = '<p style="text-align: center; color: #f44336;">An error occurred.</p>';
+    }
+  }
+
+  // Load barber ratings and feedback
+  async function loadBarberRatingsAndFeedback(barbers) {
+    for (const barber of barbers) {
+      try {
+        // Load ratings
+        const { data: feedbackData, error: feedbackError } = await supabaseClient
+          .from('feedback')
+          .select('rating, comment, is_highlighted, created_at')
+          .eq('barber_name', barber.name);
+
+        if (!feedbackError && feedbackData && feedbackData.length > 0) {
+          // Calculate average rating
+          const ratings = feedbackData.map(f => f.rating).filter(r => r != null);
+          if (ratings.length > 0) {
+            const avgRating = (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(1);
+            const starsElement = document.getElementById(`barber-${barber.id}-stars`);
+            const ratingElement = document.getElementById(`barber-${barber.id}-rating`);
+            
+            if (starsElement && ratingElement) {
+              const fullStars = Math.floor(avgRating);
+              const hasHalfStar = (avgRating % 1) >= 0.5;
+              let starsHTML = '\u2605'.repeat(fullStars);
+              if (hasHalfStar) starsHTML += '\u2605';
+              starsHTML += '\u2606'.repeat(5 - fullStars - (hasHalfStar ? 1 : 0));
+              
+              starsElement.innerHTML = starsHTML;
+              ratingElement.textContent = `${avgRating} (${ratings.length} reviews)`;
+            }
+          }
+
+          // Load highlighted feedback
+          const highlightedFeedback = feedbackData.find(f => f.is_highlighted && f.comment);
+          const feedbackElement = document.getElementById(`barber-${barber.id}-feedback`);
+          
+          if (feedbackElement) {
+            if (highlightedFeedback && highlightedFeedback.comment) {
+              feedbackElement.textContent = `"${highlightedFeedback.comment}"`;
+            } else {
+              feedbackElement.textContent = 'No feedback yet';
+            }
+          }
+        }
+      } catch (error) {
+        console.error(`Error loading ratings for ${barber.name}:`, error);
+      }
+    }
+  }
+
+  // Initialize and load schedules on page load
+  document.addEventListener('DOMContentLoaded', function() {
+    loadBarberSchedules();
+    initNavigation();
+  });
+
+  // Navigation functionality
+  function initNavigation() {
+    const navLinks = document.querySelectorAll('.nav-link');
+    
+    // Smooth scroll to section when clicking nav links
+    navLinks.forEach(link => {
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+        const targetId = this.getAttribute('href').substring(1);
+        const targetSection = document.getElementById(targetId);
+        
+        if (targetSection) {
+          const navbarHeight = document.querySelector('.navbar').offsetHeight;
+          const targetPosition = targetSection.offsetTop - navbarHeight;
+          
+          window.scrollTo({
+            top: targetPosition,
+            behavior: 'smooth'
+          });
+        }
+      });
+    });
+    
+    // Highlight active section on scroll
+    window.addEventListener('scroll', function() {
+      const navbarHeight = document.querySelector('.navbar').offsetHeight;
+      const scrollPosition = window.scrollY + navbarHeight + 100;
+      const windowHeight = window.innerHeight;
+      const documentHeight = document.documentElement.scrollHeight;
+      
+      const sections = ['location', 'schedules', 'about'];
+      let currentSection = '';
+      
+      // If user is at the bottom of the page, highlight 'about'
+      if (window.scrollY + windowHeight >= documentHeight - 50) {
+        currentSection = 'about';
+      } else {
+        sections.forEach(sectionId => {
+          const section = document.getElementById(sectionId);
+          if (section) {
+            const sectionTop = section.offsetTop;
+            const sectionHeight = section.offsetHeight;
+            
+            if (scrollPosition >= sectionTop && scrollPosition < sectionTop + sectionHeight) {
+              currentSection = sectionId;
+            }
+          }
+        });
+      }
+      
+      navLinks.forEach(link => {
+        link.classList.remove('active');
+        if (link.getAttribute('href') === `#${currentSection}`) {
+          link.classList.add('active');
+        }
+      });
+    });
+  }
+
+  // Terms and Conditions Modal Functions
+  function openTermsModal() {
+    document.getElementById('termsModal').style.display = 'block';
+  }
+
+  function closeTermsModal() {
+    document.getElementById('termsModal').style.display = 'none';
+  }
+
+  // Close modal when clicking outside
+  window.addEventListener('click', function(event) {
+    const modal = document.getElementById('termsModal');
+    if (event.target === modal) {
+      closeTermsModal();
+    }
+  });
+</script>
+
+</body>
+</html>

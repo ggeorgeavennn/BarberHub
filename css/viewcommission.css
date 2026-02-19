@@ -1,0 +1,161 @@
+/* General */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Inter', sans-serif;
+}
+
+body {
+  background: #f5f5f5;
+  color: #333;
+}
+
+/* Navbar */
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 40px;
+  background-color: #1c1c1c;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.1);}
+
+.nav-left {
+  display: flex;
+  align-items: center;
+}
+
+.logo {
+  width: 40px;
+  height: 40px;
+  margin-right: 10px;
+}
+
+.brand h1 {
+  font-size: 20px;
+  margin-bottom: 3px;
+  color: #fff;
+}
+
+.brand span {
+  font-size: 12px;
+  color: #ccc;
+}
+
+.back-btn {
+  padding: 8px 15px;
+  background-color: #f1f1f1;
+  border-radius: 5px;
+  text-decoration: none;
+  color: #333;
+  font-weight: 500;
+}
+
+.back-btn:hover {
+  background-color: #e0e0e0;
+}
+
+/* Layout */
+.commission-flex {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 30px;
+  max-width: 1200px;
+  margin: 40px auto;
+  padding: 20px;
+}
+
+.left-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Big Box */
+.big-box {
+  background: #ffffff;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  border: 2px solid #1c1c1c;
+  text-align: center;
+}
+
+.filter-dropdown {
+  width: 100%;
+  padding: 6px;
+  margin-bottom: 15px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.haircuts-box {
+  font-size: 48px;
+  font-weight: 700;
+  padding: 20px;
+  margin: 10px auto 20px;
+  border: 2px solid #ccc;
+  border-radius: 10px;
+  width: 180px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.totals {
+  text-align: left;
+  margin-top: 10px;
+}
+
+.totals p {
+  margin-bottom: 8px;
+  font-size: 16px;
+}
+
+/* Small Boxes */
+.small-box {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 2px solid #1c1c1c;
+  padding: 15px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  text-align: left;
+}
+
+.small-icon {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  margin-right: 10px;
+}
+
+.small-text p {
+  line-height: 1.2;
+  font-size: 15px;
+}
+
+/* Right panel */
+.charts-container {
+  flex: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+}
+
+.bar-chart-box,
+.line-chart-box {
+  background: #fff;
+  padding: 20px;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+}
+
+canvas {
+  width: 100% !important;
+  height: 300px !important;
+}

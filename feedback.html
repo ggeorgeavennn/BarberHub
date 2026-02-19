@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub – Leave Feedback</title>
+  <link rel="stylesheet" href="css/feedback.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #ffffff; color: #1c1c1c; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #ffffff; color: #1c1c1c; border: 2px solid #e0e0e0; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Leave Feedback</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <a href="bookinghistory.html?filter=done" class="back-btn">Back to History</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <img src="images/Spruce.jpg" alt="Barbershop" class="hero-image">
+    <div class="hero-text">
+      <h2>Leave Your Feedback</h2>
+      <p>We value your opinion. Please rate your experience.</p>
+    </div>
+  </section>
+
+  <!-- Feedback Container -->
+  <div class="feedback-container">
+    <div id="feedbackForms">
+      <!-- Forms will be loaded dynamically based on booking type -->
+    </div>
+  </div>
+
+  <script>
+    // Load appointment and check if it's a multi-person booking
+    const appointmentId = localStorage.getItem('feedbackAppointmentId');
+    const userEmail = localStorage.getItem('userEmail');
+    let appointmentPersons = [];
+    let barberImageMap = {};
+
+    async function loadAppointmentDetails() {
+      if (!appointmentId) {
+        showAlertModal('Appointment information not found. Please return to booking history.', 'Error');
+        setTimeout(() => window.location.href = 'bookinghistory.html', 2000);
+        return;
+      }
+
+      try {
+        // Get appointment details
+        const { data: appointment, error: aptError } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('id', appointmentId)
+          .single();
+
+        if (aptError) throw aptError;
+
+        // Check if it's a group booking
+        if (appointment.is_group_booking) {
+          // Load all persons in this booking
+          const { data: persons, error: personsError } = await supabaseClient
+            .from('appointment_persons')
+            .select('*')
+            .eq('appointment_id', appointmentId)
+            .order('person_order', { ascending: true });
+
+          if (personsError) throw personsError;
+
+          // Add the appointment date from the parent appointment to each person
+          appointmentPersons = (persons || []).map(person => ({
+            ...person,
+            appointment_date: appointment.appointment_date
+          }));
+        } else {
+          // Single person booking
+          appointmentPersons = [{
+            id: appointment.id,
+            person_name: 'You',
+            barber_name: appointment.barber_name,
+            appointment_date: appointment.appointment_date,
+            appointment_time: appointment.appointment_time,
+            service: appointment.service
+          }];
+        }
+
+        // Load barber profile images from DB (same source as customer.html)
+        await loadBarberImagesForPersons();
+
+        renderFeedbackForms();
+      } catch (err) {
+        console.error('Error loading appointment:', err);
+        showAlertModal('Failed to load appointment details.', 'Error');
+      }
+    }
+
+    async function loadBarberImagesForPersons() {
+      try {
+        const barberNames = Array.from(new Set((appointmentPersons || [])
+          .map(p => p?.barber_name)
+          .filter(Boolean)));
+
+        if (barberNames.length === 0) return;
+
+        const { data: barbers, error } = await supabaseClient
+          .from('barbers')
+          .select('name, profile_image_url')
+          .in('name', barberNames);
+
+        if (error) {
+          console.error('Error loading barber images:', error);
+          return;
+        }
+
+        barberImageMap = {};
+        (barbers || []).forEach(b => {
+          barberImageMap[b.name] = b.profile_image_url;
+        });
+
+        appointmentPersons = (appointmentPersons || []).map(p => ({
+          ...p,
+          barber_image_url: barberImageMap[p.barber_name] || null
+        }));
+      } catch (err) {
+        console.error('Unexpected error loading barber images:', err);
+      }
+    }
+
+    function renderFeedbackForms() {
+      const container = document.getElementById('feedbackForms');
+      
+      container.innerHTML = appointmentPersons.map((person, index) => {
+        const barberImgSrc = person.barber_image_url || 'images/User.png';
+        return `
+          <div class="feedback-card" data-person-index="${index}">
+            <div class="card-header">
+              <div class="barber-info">
+                <div class="barber-avatar">
+                  <img src="${barberImgSrc}" alt="${person.barber_name}">
+                </div>
+                <div class="barber-details">
+                  <h3>${person.barber_name}</h3>
+                  <p class="person-label">${person.person_name || `Person ${index + 1}`}</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card-body">
+              <div class="info-section">
+                <div class="info-item">
+                  <span class="info-icon">📅</span>
+                  <span class="info-text">${formatDate(person.appointment_date)}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-icon">🕒</span>
+                  <span class="info-text">${formatTime(person.appointment_time)}</span>
+                </div>
+                <div class="info-item">
+                  <span class="info-icon">✂️</span>
+                  <span class="info-text">${person.service || 'Haircut'}</span>
+                </div>
+              </div>
+
+              <div class="form-section">
+                <label class="form-label">
+                  <span class="label-icon">💇</span>
+                  What haircut did you receive?
+                </label>
+                <textarea 
+                  class="haircut-input" 
+                  data-person-index="${index}"
+                  placeholder="Describe the haircut (e.g., fade, trim, buzz cut, styling...)"></textarea>
+              </div>
+
+              <div class="form-section">
+                <label class="form-label">
+                  <span class="label-icon">⭐</span>
+                  Rate Your Experience
+                </label>
+                <div class="star-rating" data-person-index="${index}">
+                  <img src="images/hollow-star.png" class="star" data-value="1">
+                  <img src="images/hollow-star.png" class="star" data-value="2">
+                  <img src="images/hollow-star.png" class="star" data-value="3">
+                  <img src="images/hollow-star.png" class="star" data-value="4">
+                  <img src="images/hollow-star.png" class="star" data-value="5">
+                </div>
+                <input type="hidden" class="rating-value" data-person-index="${index}" value="0">
+              </div>
+
+              <div class="form-section">
+                <label class="form-label">
+                  <span class="label-icon">💬</span>
+                  Your Feedback
+                </label>
+                <textarea 
+                  class="feedback-input" 
+                  data-person-index="${index}"
+                  placeholder="Share your experience with us..."></textarea>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Add submit button
+      container.innerHTML += `
+        <div class="submit-section">
+          <button id="submitAllFeedback" class="submit-btn" disabled>
+            Submit All Feedback
+          </button>
+        </div>
+      `;
+
+      // Initialize star ratings
+      initializeStarRatings();
+      
+      // Add input listeners
+      document.querySelectorAll('.haircut-input, .feedback-input').forEach(input => {
+        input.addEventListener('input', validateForm);
+      });
+    }
+
+    function initializeStarRatings() {
+      document.querySelectorAll('.star-rating').forEach(ratingDiv => {
+        const personIndex = ratingDiv.dataset.personIndex;
+        const stars = ratingDiv.querySelectorAll('.star');
+        const ratingInput = document.querySelector(`.rating-value[data-person-index="${personIndex}"]`);
+
+        stars.forEach(star => {
+          star.addEventListener('mouseover', () => {
+            const val = parseInt(star.dataset.value);
+            fillStars(stars, val);
+          });
+
+          star.addEventListener('mouseout', () => {
+            const currentRating = parseInt(ratingInput.value) || 0;
+            fillStars(stars, currentRating);
+          });
+
+          star.addEventListener('click', () => {
+            const val = parseInt(star.dataset.value);
+            ratingInput.value = val;
+            fillStars(stars, val);
+            validateForm();
+          });
+        });
+      });
+    }
+
+    function fillStars(stars, rating) {
+      stars.forEach(star => {
+        if (parseInt(star.dataset.value) <= rating) {
+          star.src = 'images/full-star.png';
+        } else {
+          star.src = 'images/hollow-star.png';
+        }
+      });
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return 'N/A';
+      const date = new Date(dateStr + 'T00:00:00');
+      const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+      return date.toLocaleDateString('en-US', options);
+    }
+
+    function formatTime(timeStr) {
+      if (!timeStr) return 'N/A';
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    }
+
+    function validateForm() {
+      let allValid = true;
+
+      for (let i = 0; i < appointmentPersons.length; i++) {
+        const haircutInput = document.querySelector(`.haircut-input[data-person-index="${i}"]`);
+        const feedbackInput = document.querySelector(`.feedback-input[data-person-index="${i}"]`);
+        const ratingInput = document.querySelector(`.rating-value[data-person-index="${i}"]`);
+
+        const hasHaircut = haircutInput && haircutInput.value.trim().length > 0;
+        const hasFeedback = feedbackInput && feedbackInput.value.trim().length > 0;
+        const hasRating = ratingInput && parseInt(ratingInput.value) > 0;
+
+        if (!hasHaircut || !hasFeedback || !hasRating) {
+          allValid = false;
+          break;
+        }
+      }
+
+      document.getElementById('submitAllFeedback').disabled = !allValid;
+    }
+
+    // Submit all feedback
+    document.addEventListener('click', async (e) => {
+      if (e.target.id === 'submitAllFeedback') {
+        const customerName = localStorage.getItem('customerName') || 'Anonymous';
+        
+        try {
+          // Collect all feedback data
+          const feedbacksToSubmit = [];
+
+          for (let i = 0; i < appointmentPersons.length; i++) {
+            const person = appointmentPersons[i];
+            const haircutInput = document.querySelector(`.haircut-input[data-person-index="${i}"]`);
+            const feedbackInput = document.querySelector(`.feedback-input[data-person-index="${i}"]`);
+            const ratingInput = document.querySelector(`.rating-value[data-person-index="${i}"]`);
+
+            // Combine haircut description and feedback into comment
+            const haircutDesc = haircutInput.value.trim();
+            const feedback = feedbackInput.value.trim();
+            const fullComment = haircutDesc ? `Haircut: ${haircutDesc}\n\n${feedback}` : feedback;
+
+            feedbacksToSubmit.push({
+              appointment_id: person.appointment_id || appointmentId,
+              barber_name: person.barber_name,
+              customer_name: customerName,
+              rating: parseInt(ratingInput.value),
+              comment: fullComment,
+              is_highlighted: false
+            });
+          }
+
+          // Submit all feedback
+          const { error } = await supabaseClient
+            .from('feedback')
+            .insert(feedbacksToSubmit);
+
+          if (error) throw error;
+
+          showAlertModal('Thank you for your feedback!', 'Success');
+
+          // Clear localStorage
+          localStorage.removeItem('feedbackAppointmentId');
+          localStorage.removeItem('feedbackBarber');
+          localStorage.removeItem('feedbackDate');
+          localStorage.removeItem('feedbackTime');
+
+          // Redirect to booking history
+          setTimeout(() => window.location.href = 'bookinghistory.html?filter=done', 2000);
+
+        } catch (err) {
+          console.error('Error submitting feedback:', err);
+          showAlertModal('Failed to submit feedback. Please try again.', 'Error');
+        }
+      }
+    });
+
+    // Load appointment details on page load
+    loadAppointmentDetails();
+
+  function showAlertModal(message, title = 'Notice') {
+    document.getElementById('alertModalTitle').textContent = title;
+    document.getElementById('alertModalMessage').textContent = message;
+    document.getElementById('alertModal').style.display = 'block';
+  }
+
+  function closeAlertModal() {
+    document.getElementById('alertModal').style.display = 'none';
+  }
+
+  window.addEventListener('click', function(event) {
+    const modal = document.getElementById('alertModal');
+    if (event.target === modal) {
+      closeAlertModal();
+    }
+  });
+  </script>
+
+  <!-- Alert Modal -->
+  <div id="alertModal" class="alert-modal" style="display: none;">
+    <div class="alert-modal-content">
+      <div class="alert-modal-header">
+        <h3 id="alertModalTitle">Alert</h3>
+      </div>
+      <div class="alert-modal-body">
+        <p id="alertModalMessage"></p>
+      </div>
+      <div class="alert-modal-footer">
+        <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

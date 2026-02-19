@@ -1,0 +1,285 @@
+/* Import base styles from customer.css */
+@import url('customer.css');
+
+/* Override any conflicting modal styles */
+#notificationModal {
+  position: fixed !important;
+  z-index: 9999 !important;
+  left: 0 !important;
+  top: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-color: rgba(0, 0, 0, 0.5) !important;
+  justify-content: center !important;
+  align-items: center !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+#notificationModal .modal-content {
+  background-color: #ffffff !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15) !important;
+  width: 400px !important;
+  max-width: 90vw !important;
+  margin: 0 !important;
+  position: relative !important;
+  transform: none !important;
+  animation: modalSlideIn 0.3s ease-out !important;
+}
+
+@keyframes modalSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-header {
+  background-color: #ffffff !important;
+  color: #1c1c1c !important;
+  padding: 20px !important;
+  border-radius: 10px 10px 0 0 !important;
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+}
+
+.modal-header h2 {
+  margin: 0 !important;
+  font-size: 1.5rem !important;
+  font-weight: 600 !important;
+}
+
+.close {
+  color: #1c1c1c !important;
+  font-size: 28px !important;
+  font-weight: bold !important;
+  cursor: pointer !important;
+  line-height: 1 !important;
+  transition: opacity 0.2s !important;
+}
+
+.close:hover {
+  opacity: 0.7 !important;
+}
+
+.modal-body {
+  padding: 30px 20px !important;
+  text-align: center !important;
+}
+
+.modal-body p {
+  margin: 0 0 25px 0 !important;
+  font-size: 1.1rem !important;
+  color: #333 !important;
+  line-height: 1.5 !important;
+}
+
+.modal-actions {
+  display: flex !important;
+  justify-content: center !important;
+  gap: 15px !important;
+}
+
+.btn {
+  padding: 12px 24px !important;
+  border: none !important;
+  border-radius: 6px !important;
+  font-size: 1rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.2s !important;
+  text-decoration: none !important;
+  display: inline-block !important;
+  text-align: center !important;
+}
+
+.btn.primary {
+  background-color: #3498db !important;
+  color: #1c1c1c !important;
+}
+
+.btn.primary:hover {
+  background-color: #2980b9 !important;
+  transform: translateY(-1px) !important;
+}
+
+.btn.secondary {
+  background-color: #95a5a6 !important;
+  color: #1c1c1c !important;
+}
+
+.btn.secondary:hover {
+  background-color: #7f8c8d !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Responsive design */
+@media (max-width: 480px) {
+  #notificationModal .modal-content {
+    width: 95vw !important;
+    margin: 20px !important;
+  }
+  
+  .modal-header {
+    padding: 15px !important;
+  }
+  
+  .modal-header h2 {
+    font-size: 1.3rem !important;
+  }
+  
+  .modal-body {
+    padding: 20px 15px !important;
+  }
+  
+  .modal-body p {
+    font-size: 1rem !important;
+  }
+}
+
+/* Student Discount Section */
+.student-discount-section {
+  margin: 20px 0;
+  padding: 20px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e9ecef;
+}
+
+.switch-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.switch-label {
+  font-weight: 500;
+  color: #2c3e50;
+  font-size: 14px;
+}
+
+/* Toggle Switch */
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 50px;
+  height: 24px;
+}
+
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #ccc;
+  transition: .4s;
+  border-radius: 24px;
+}
+
+.slider:before {
+  position: absolute;
+  content: "";
+  height: 18px;
+  width: 18px;
+  left: 3px;
+  bottom: 3px;
+  background-color: #ffffff;
+  transition: .4s;
+  border-radius: 50%;
+}
+
+input:checked + .slider {
+  background-color: #27ae60;
+}
+
+input:checked + .slider:before {
+  transform: translateX(26px);
+}
+
+/* Student ID Upload */
+.student-id-upload {
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid #dee2e6;
+}
+
+.student-id-upload label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 500;
+  color: #495057;
+}
+
+.student-id-upload input[type="file"] {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ced4da;
+  border-radius: 4px;
+  background: white;
+  margin-bottom: 10px;
+}
+
+/* Image Preview */
+.image-preview {
+  position: relative;
+  display: inline-block;
+  margin-top: 10px;
+}
+
+.image-preview img {
+  max-width: 200px;
+  max-height: 150px;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.remove-image {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: #e74c3c;
+  color: #1c1c1c;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
+}
+
+.remove-image:hover {
+  background: #c0392b;
+}
+
+.back-btn {
+  padding: 8px 15px;
+  background: transparent;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  text-decoration: none;
+  color: #fff;
+  font-weight: 500;
+  transition: background-color 0.2s;
+}
+.back-btn:hover { background: rgba(255, 255, 255, 0.1); }

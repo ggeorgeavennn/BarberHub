@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Booking Confirmation</title>
+  <link rel="stylesheet" href="css/confirmation.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #1c1c1c; color: #fff; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #1c1c1c; color: #fff; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Booking Confirmation</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <a href="customer.html" class="back-btn" onclick="handleBackToDashboard(event)">Back to Dashboard</a>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <img src="images/Spruce.jpg" alt="Barbershop" class="hero-image">
+    <div class="hero-text">
+      <h2>Confirm Your Appointment</h2>
+      <p>Please review your booking details and pay 50% down payment to confirm.</p>
+    </div>
+  </section>
+
+  <!-- Confirmation Container -->
+  <div class="confirmation-container">
+    <h2 id="pageTitle">Appointment Details</h2>
+    
+    <!-- Multi-person booking details -->
+    <div id="multiPersonDetails" style="display: none;">
+      <div id="personsListDisplay"></div>
+      <div class="summary-total-section">
+        <p><strong>Total Person/s:</strong> <span id="totalPersonsDisplay">0</span></p>
+        <p><strong>Total Amount:</strong> <span id="totalAmountDisplay">₱0.00</span></p>
+        <p><strong>Down Payment (50%):</strong> <span id="downPaymentDisplay">₱0.00</span></p>
+      </div>
+    </div>
+    
+    <!-- Single person booking details -->
+    <div id="singlePersonDetails" class="details">
+      <p><strong>Date:</strong> <span id="dateDetail"></span></p>
+      <p><strong>Time:</strong> <span id="timeDetail"></span></p>
+      <p><strong>Barber:</strong> <span id="barberDetail"></span></p>
+    </div>
+
+    <div class="payment-note">
+      <p>Please pay <strong>50% of the total service price</strong> as a down payment. Upload your payment receipt below to confirm your booking.</p>
+    </div>
+
+    <div class="barcode-section">
+      <img src="images/barcode.png" alt="Barcode" class="barcode-img">
+    </div>
+
+    <form id="confirmationForm">
+      <label for="paymentProof">Upload Screenshot/Receipt of Down Payment:</label>
+      <input type="file" id="paymentProof" name="paymentProof" accept="image/*" required>
+
+      <label for="refLast6">Last 6 digits of reference no.:</label>
+      <input
+        type="text"
+        id="refLast6"
+        name="refLast6"
+        inputmode="numeric"
+        maxlength="6"
+        placeholder="e.g. 123456"
+        required>
+
+      <button type="submit" id="submitBtn" disabled>Submit Confirmation</button>
+    </form>
+  </div>
+
+  <script>
+    // Handle back to dashboard - set flag to restore booking data
+    function handleBackToDashboard(event) {
+      event.preventDefault();
+      localStorage.setItem('restoreBookingData', 'true');
+      window.location.href = 'customer.html';
+    }
+    
+    // Handle browser back button
+    window.addEventListener('pageshow', function(event) {
+      if (event.persisted || (window.performance && window.performance.navigation.type === 2)) {
+        // Page was loaded from cache (back button)
+        localStorage.setItem('restoreBookingData', 'true');
+      }
+    });
+    
+    // Set flag when user navigates away (back button)
+    window.addEventListener('popstate', function() {
+      localStorage.setItem('restoreBookingData', 'true');
+    });
+    
+    // Set flag before page unload to preserve data
+    window.addEventListener('beforeunload', function() {
+      localStorage.setItem('restoreBookingData', 'true');
+    });
+    
+    // Check if multi-person booking
+    const urlParams = new URLSearchParams(window.location.search);
+    const isMultiPerson = urlParams.get('multi') === 'true';
+    
+    let bookingData = null;
+    
+    if (isMultiPerson) {
+      // Load multi-person booking data from sessionStorage
+      const storedData = sessionStorage.getItem('multiPersonBookingWithUrls') || sessionStorage.getItem('multiPersonBooking');
+      if (storedData) {
+        bookingData = JSON.parse(storedData);
+        displayMultiPersonBooking(bookingData);
+      } else {
+        showAlertModal('No booking data found. Redirecting to dashboard...', 'Error', () => {
+          window.location.href = 'customer.html';
+        });
+      }
+    } else {
+      // Single person booking (legacy)
+      const date = urlParams.get('date');
+      const hour = urlParams.get('hour');
+      const minute = urlParams.get('minute');
+      const barber = urlParams.get('barber');
+      
+      displaySinglePersonBooking(date, hour, minute, barber);
+    }
+    
+    function displayMultiPersonBooking(data) {
+      console.log('displayMultiPersonBooking - Full data:', data);
+      console.log('displayMultiPersonBooking - Persons:', data.persons);
+      
+      document.getElementById('pageTitle').textContent = 'Booking Details';
+      document.getElementById('multiPersonDetails').style.display = 'block';
+      document.getElementById('singlePersonDetails').style.display = 'none';
+      
+      const personsListDiv = document.getElementById('personsListDisplay');
+      let personsHTML = '';
+      
+      data.persons.forEach((person, index) => {
+        console.log(`Person ${index + 1} data:`, person);
+        console.log(`Person ${index + 1} addons:`, person.addons);
+        
+        const timeStr = `${person.hour < 12 ? person.hour : (person.hour == 12 ? 12 : person.hour - 12)}:${person.minute} ${person.hour < 12 ? 'AM' : 'PM'}`;
+        const dateStr = new Date(person.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+        
+        // Build service display with addons
+        let serviceDisplay = person.service;
+        if (person.addons && person.addons.length > 0) {
+          serviceDisplay += ' + ' + person.addons.join(' + ');
+        }
+        console.log(`Person ${index + 1} serviceDisplay:`, serviceDisplay);
+        
+        personsHTML += `
+          <div class="person-booking-card" style="background: #f8f9fa; padding: 15px; margin-bottom: 15px; border-radius: 8px; border-left: 4px solid #1c1c1c;">
+            <h4 style="margin-bottom: 10px; color: #1c1c1c;">${person.name}</h4>
+            <p><strong>Barber:</strong> ${person.barberName}</p>
+            <p><strong>Date:</strong> ${dateStr}</p>
+            <p><strong>Time:</strong> ${timeStr}</p>
+            <p><strong>Service:</strong> ${serviceDisplay}</p>
+            <p><strong>Price:</strong> ₱${person.price.toFixed(2)} ${person.hasDiscount ? '<span style="color: green;">(Student Discount Applied)</span>' : ''}</p>
+          </div>
+        `;
+      });
+      
+      personsListDiv.innerHTML = personsHTML;
+      document.getElementById('totalPersonsDisplay').textContent = data.totalPersons;
+      document.getElementById('totalAmountDisplay').textContent = `₱${data.totalAmount.toFixed(2)}`;
+      document.getElementById('downPaymentDisplay').textContent = `₱${(data.totalAmount * 0.5).toFixed(2)}`;
+    }
+    
+    function displaySinglePersonBooking(date, hour, minute, barber) {
+      document.getElementById('multiPersonDetails').style.display = 'none';
+      document.getElementById('singlePersonDetails').style.display = 'block';
+      
+      let timeText = '';
+      if (hour) {
+        let h = parseInt(hour);
+        let m = minute ? minute : '00';
+        let ampm = h < 12 ? 'AM' : 'PM';
+        if (h > 12) h -= 12;
+        timeText = `${h}:${m} ${ampm}`;
+      }
+
+      document.getElementById('dateDetail').textContent = date || 'N/A';
+      document.getElementById('timeDetail').textContent = timeText || 'N/A';
+      document.getElementById('barberDetail').textContent = barber || 'N/A';
+    }
+    
+    // Get data passed from previous page (customer.html)
+    const date = urlParams.get('date');
+    const hour = urlParams.get('hour');
+    const minute = urlParams.get('minute');
+    const barber = urlParams.get('barber');
+
+    // Disable submit until file uploaded and 6-digit reference entered
+    const paymentProof = document.getElementById('paymentProof');
+    const submitBtn = document.getElementById('submitBtn');
+    const refLast6 = document.getElementById('refLast6');
+
+    function isValidRef(value) {
+      return /^\d{6}$/.test(value);
+    }
+
+    function updateSubmitState() {
+      const hasFile = !!paymentProof.files.length;
+      const refOk = isValidRef(refLast6.value.trim());
+      
+      submitBtn.disabled = !(hasFile && refOk);
+    }
+
+    paymentProof.addEventListener('change', updateSubmitState);
+    refLast6.addEventListener('input', updateSubmitState);
+
+    // Handle submit - save to Supabase
+    document.getElementById('confirmationForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const submitBtn = document.getElementById('submitBtn');
+      
+      if (!isValidRef(refLast6.value.trim())) {
+        showAlertModal('Please enter the last 6 digits of the reference number.');
+        return;
+      }
+
+      showButtonLoading(submitBtn, 'Submitting...');
+
+      try {
+        // Get customer info from localStorage
+        const customerName = localStorage.getItem('customerName') || 'Guest';
+        const customerEmail = localStorage.getItem('customerEmail') || '';
+        
+        // Convert payment proof image to base64
+        const paymentFile = paymentProof.files[0];
+        let paymentProofBase64 = '';
+        
+        if (paymentFile) {
+          paymentProofBase64 = await fileToBase64(paymentFile);
+        }
+
+        if (isMultiPerson && bookingData) {
+          // Multi-person booking
+          const totalAmount = bookingData.totalAmount;
+          
+          // Determine if it's actually a group booking (more than 1 person)
+          const isActualGroupBooking = bookingData.totalPersons > 1;
+          const mainService = isActualGroupBooking ? 'Group Booking' : bookingData.persons[0].service;
+          
+          // Create main appointment record
+          const { data: mainAppointment, error: mainError } = await supabaseClient
+            .from('appointments')
+            .insert([{
+              customer_name: customerName,
+              customer_email: customerEmail,
+              barber_name: bookingData.persons[0].barberName, // Primary barber
+              appointment_date: bookingData.persons[0].date,
+              appointment_time: `${bookingData.persons[0].hour}:${bookingData.persons[0].minute}:00`,
+              service: mainService,
+              price: totalAmount,
+              status: 'pending',
+              is_walkin: false,
+              is_group_booking: isActualGroupBooking,
+              total_persons: bookingData.totalPersons,
+              payment_proof: paymentProofBase64,
+              reference_number: refLast6.value.trim(),
+              notes: isActualGroupBooking ? `Group booking for ${bookingData.totalPersons} persons` : null
+            }])
+            .select()
+            .single();
+
+          if (mainError) {
+            console.error('Main booking error:', mainError);
+            hideButtonLoading(submitBtn);
+            showAlertModal('Failed to submit booking. Please try again.', 'Error');
+            return;
+          }
+
+          // Create individual person records
+          const personRecords = bookingData.persons.map((person, index) => ({
+            appointment_id: mainAppointment.id,
+            person_name: person.name,
+            barber_name: person.barberName,
+            appointment_time: `${person.hour}:${person.minute}:00`,
+            service: person.service,
+            addons: person.addons || [],
+            price: person.price,
+            student_discount: person.hasDiscount,
+            student_id_url: person.studentIdUrl || null,
+            person_order: person.personOrder || (index + 1)
+          }));
+
+          console.log('Inserting person records:', personRecords);
+
+          const { error: personsError } = await supabaseClient
+            .from('appointment_persons')
+            .insert(personRecords);
+
+          if (personsError) {
+            console.error('Persons insert error:', personsError);
+            // Main appointment created but persons failed - should handle this
+          }
+
+          // Transactions will be created when admin verifies the booking
+
+          // Clear session storage
+          sessionStorage.removeItem('multiPersonBooking');
+          sessionStorage.removeItem('multiPersonBookingWithUrls');
+
+          // Clear localStorage to prevent data restoration on customer.html
+          localStorage.removeItem('savedBookingData');
+          localStorage.removeItem('restoreBookingData');
+
+          showAlertModal('Booking submitted successfully! Your appointment/s are pending verification.', 'Success', () => {
+            window.location.href = 'customer.html';
+          });
+
+        } else {
+          // Single person booking (legacy)
+          const basePrice = 350.00;
+
+          // Insert appointment into database
+          const { data: appointment, error: insertError } = await supabaseClient
+            .from('appointments')
+            .insert([{
+              customer_name: customerName,
+              customer_email: customerEmail,
+              barber_name: barber,
+              appointment_date: date,
+              appointment_time: `${hour}:${minute || '00'}:00`,
+              service: 'Haircut',
+              price: basePrice,
+              status: 'pending',
+              is_walkin: false,
+              student_discount: false,
+              payment_proof: paymentProofBase64,
+              reference_number: refLast6.value.trim()
+            }])
+            .select()
+            .single();
+
+          if (insertError) {
+            console.error('Booking error:', insertError);
+            hideButtonLoading(submitBtn);
+            showAlertModal('Failed to submit booking. Please try again.', 'Error');
+            return;
+          }
+
+          // Create transaction record
+          const { error: transError } = await supabaseClient
+            .from('transactions')
+            .insert([{
+              appointment_id: appointment.id,
+              barber_name: barber,
+              amount: finalPrice,
+              transaction_date: date,
+              transaction_type: 'income',
+              payment_method: 'gcash',
+              description: `Appointment - ${customerName}`
+            }]);
+
+          if (transError) {
+            console.error('Transaction insert error:', transError);
+          }
+
+          // Clear localStorage to prevent data restoration on customer.html
+          localStorage.removeItem('savedBookingData');
+          localStorage.removeItem('restoreBookingData');
+
+          showAlertModal('Booking submitted successfully! Your appointment is pending verification.', 'Success', () => {
+            window.location.href = 'customer.html';
+          });
+        }
+
+      } catch (err) {
+        console.error('Unexpected error:', err);
+        hideButtonLoading(submitBtn);
+        showAlertModal('An error occurred. Please try again.');
+      }
+    });
+
+    // Helper function to convert file to base64
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+  
+function showAlertModal(message, title, callback) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+  
+  // Store callback for later use
+  window.alertModalCallback = callback;
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+  
+  // Execute callback if exists
+  if (window.alertModalCallback) {
+    const callback = window.alertModalCallback;
+    window.alertModalCallback = null;
+    callback();
+  }
+}
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+});</script>
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+

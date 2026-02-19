@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Booking History</title>
+  <link rel="stylesheet" href="css/bookinghistory.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #2f80ed; color: #1c1c1c; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #2f80ed; color: #1c1c1c; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #2563c9; }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Booking History</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <a href="customer.html" class="back-btn">Back to Dashboard</a>
+    </div>
+  </nav>
+
+  <!-- Container -->
+  <div class="history-container">
+    <div class="history-header">
+      <h2>Your Booking History</h2>
+      <img src="images/refresh.png" alt="Refresh" class="refresh-icon" onclick="refreshAppointments()" title="Refresh appointments" style="cursor: pointer; width: 24px; height: 24px;">
+    </div>
+
+    <!-- Filter Tabs -->
+    <div class="filter-tabs">
+      <button class="filter-tab active" data-filter="all" onclick="filterAppointments('all')">
+        All
+      </button>
+      <button class="filter-tab" data-filter="ongoing" onclick="filterAppointments('ongoing')">
+        Ongoing
+      </button>
+      <button class="filter-tab" data-filter="done" onclick="filterAppointments('done')">
+        Done
+      </button>
+    </div>
+
+    <!-- Appointments Grid -->
+    <div class="appointments-grid" id="appointmentsGrid">
+      <!-- Loaded dynamically from database -->
+    </div>
+
+    <!-- Empty State -->
+    <div class="empty-state" id="emptyState" style="display: none;">
+      <h3>No appointments found</h3>
+      <p>You don't have any appointments matching this filter.</p>
+      <a href="customer.html" class="cta-btn">Book an Appointment</a>
+    </div>
+  </div>
+
+  <script>
+    // Get logged-in customer email
+    const userEmail = localStorage.getItem('userEmail');
+    
+    if (!userEmail) {
+      showAlertModal('Please log in to view your booking history.');
+      window.location.href = 'index.html';
+    }
+
+    let allAppointments = [];
+    let currentFilter = 'all';
+
+    // Refresh appointments
+    async function refreshAppointments() {
+      const refreshIcon = document.querySelector('.refresh-icon');
+      
+      // Add spinning animation
+      const originalPointerEvents = refreshIcon.style.pointerEvents;
+      refreshIcon.style.pointerEvents = 'none';
+      refreshIcon.style.animation = 'spin 1s linear infinite';
+      
+      try {
+        await loadAppointments();
+        
+        // Show success feedback
+        setTimeout(() => {
+          refreshIcon.style.animation = '';
+          refreshIcon.style.pointerEvents = originalPointerEvents;
+        }, 500);
+      } catch (error) {
+        console.error('Refresh error:', error);
+        refreshIcon.style.animation = '';
+        refreshIcon.style.pointerEvents = originalPointerEvents;
+        showAlertModal('Failed to refresh appointments. Please try again.', 'Error');
+      }
+    }
+
+    // Load appointments from database
+    async function loadAppointments() {
+      try {
+        const { data, error } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('customer_email', userEmail)
+          .order('appointment_date', { ascending: false })
+          .order('appointment_time', { ascending: false });
+        
+        if (error) {
+          console.error('Error loading appointments:', error);
+          return;
+        }
+        
+        allAppointments = data || [];
+        
+        // For each appointment, fetch barber profile image and check feedback
+        for (let apt of allAppointments) {
+          // Check if it's a real group booking (multiple persons)
+          let isActualGroupBooking = false;
+          if (apt.is_group_booking) {
+            // Get all persons for this group booking
+            const { data: persons } = await supabaseClient
+              .from('appointment_persons')
+              .select('barber_name, service')
+              .eq('appointment_id', apt.id)
+              .order('person_order', { ascending: true });
+            
+            if (persons && persons.length > 1) {
+              isActualGroupBooking = true;
+              const barberNames = persons.map(p => p.barber_name);
+              apt.all_barbers = barberNames.join(' and ');
+              
+              // Fetch profile images for all barbers in this group booking
+              const { data: barbers } = await supabaseClient
+                .from('barbers')
+                .select('name, profile_image_url')
+                .in('name', barberNames);
+              
+              apt.barber_images = barbers || [];
+            } else if (persons && persons.length === 1) {
+              // Single person but stored in appointment_persons table
+              // Use the actual service from appointment_persons instead of "Group Booking"
+              apt.service = persons[0].service;
+            }
+          }
+          
+          // Update the flag to reflect actual group status
+          apt.is_group_booking = isActualGroupBooking;
+          
+          if (!isActualGroupBooking) {
+            // Fetch profile image for single barber
+            const { data: barber } = await supabaseClient
+              .from('barbers')
+              .select('profile_image_url')
+              .eq('name', apt.barber_name)
+              .single();
+            
+            apt.barber_profile_image = barber?.profile_image_url || null;
+          }
+          
+          // Check if feedback exists for this appointment
+          const { data: feedback } = await supabaseClient
+            .from('feedback')
+            .select('id')
+            .eq('appointment_id', apt.id)
+            .limit(1);
+          
+          apt.has_feedback = feedback && feedback.length > 0;
+        }
+        
+        // Render appointments
+        renderAppointments();
+      } catch (err) {
+        console.error('Error:', err);
+      }
+    }
+
+    // Check if there are multi-person bookings
+    function checkMultiPersonBookings() {
+      const hasMultiPerson = allAppointments.some(apt => apt.is_group_booking);
+      
+      if (hasMultiPerson) {
+        const personTabsContainer = document.getElementById('personTabsContainer');
+        const personTabsDiv = document.getElementById('personTabs');
+        personTabsContainer.style.display = 'block';
+        
+        // Get unique booking IDs
+        const bookingIds = [...new Set(allAppointments.filter(apt => apt.is_group_booking).map(apt => apt.booking_id))];
+        
+        // Create person tabs
+        personTabsDiv.innerHTML = `
+          <button class="person-filter-tab active" data-person="all" onclick="filterByPerson('all')">All People</button>
+        `;
+        
+        // For each booking, check how many persons
+        bookingIds.forEach(bookingId => {
+          const bookingAppts = allAppointments.filter(apt => apt.booking_id === bookingId);
+          bookingAppts.forEach((apt, idx) => {
+            const personNum = apt.person_order || (idx + 1);
+            personTabsDiv.innerHTML += `
+              <button class="person-filter-tab" data-person="${apt.person_name || `Person ${personNum}`}" onclick="filterByPerson('${apt.person_name || `Person ${personNum}`}')">
+                ${apt.person_name || `Person ${personNum}`}
+              </button>
+            `;
+          });
+        });
+      }
+    }
+
+    // Filter by person
+    function filterByPerson(person) {
+      currentPerson = person;
+      
+      // Update active tab
+      document.querySelectorAll('.person-filter-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      event.target.classList.add('active');
+      
+      renderAppointments();
+    }
+
+    // Filter appointments
+    function filterAppointments(filter) {
+      currentFilter = filter;
+      
+      // Update active tab
+      document.querySelectorAll('.filter-tab').forEach(tab => {
+        tab.classList.remove('active');
+      });
+      event.target.classList.add('active');
+      
+      renderAppointments();
+    }
+
+    // Format time helper
+    function formatTime(timeStr) {
+      if (!timeStr) return 'N/A';
+      const [hours, minutes] = timeStr.split(':');
+      const h = parseInt(hours);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      const hour12 = h % 12 || 12;
+      return `${hour12}:${minutes} ${ampm}`;
+    }
+
+    // Format date helper
+    function formatDate(dateStr) {
+      if (!dateStr) return 'N/A';
+      const date = new Date(dateStr + 'T00:00:00');
+      const options = { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' };
+      return date.toLocaleDateString('en-US', options);
+    }
+
+    // Render appointments as cards
+    function renderAppointments() {
+      const grid = document.getElementById('appointmentsGrid');
+      const emptyState = document.getElementById('emptyState');
+      
+      // Filter appointments
+      let filtered = allAppointments.filter(apt => {
+        // Filter by status
+        if (currentFilter === 'all') return true;
+        if (currentFilter === 'ongoing') {
+          return apt.status === 'pending' || apt.status === 'confirmed';
+        } else if (currentFilter === 'done') {
+          return apt.status === 'completed' || apt.status === 'cancelled';
+        }
+        return true;
+      });
+      
+      if (filtered.length === 0) {
+        grid.style.display = 'none';
+        emptyState.style.display = 'block';
+        return;
+      }
+      
+      grid.style.display = 'grid';
+      emptyState.style.display = 'none';
+      
+      grid.innerHTML = filtered.map(apt => {
+        const statusClass = apt.status.toLowerCase();
+        const statusDisplay = apt.status.charAt(0).toUpperCase() + apt.status.slice(1);
+        
+        // Generate barber avatars HTML
+        let barberAvatarsHTML = '';
+        if (apt.is_group_booking && apt.barber_images && apt.barber_images.length > 0) {
+          barberAvatarsHTML = `<div class="barber-avatars-group">`;
+          apt.barber_images.forEach(barber => {
+            barberAvatarsHTML += `
+              <div class="barber-avatar">
+                <img src="${barber.profile_image_url || 'images/User.png'}" alt="${barber.name}">
+              </div>
+            `;
+          });
+          barberAvatarsHTML += `</div>`;
+        } else {
+          barberAvatarsHTML = `
+            <div class="barber-avatar">
+              <img src="${apt.barber_profile_image || 'images/User.png'}" alt="${apt.barber_name}">
+            </div>
+          `;
+        }
+        
+        return `
+          <div class="appointment-card ${statusClass}">
+            <div class="card-header">
+              ${barberAvatarsHTML}
+              <div class="appointment-info">
+                <h3>${apt.is_group_booking && apt.all_barbers ? apt.all_barbers : apt.barber_name}</h3>
+                <p class="person-name">${apt.person_name || 'You'}</p>
+              </div>
+              <div class="status-badge ${statusClass}">
+                ${statusDisplay}
+              </div>
+            </div>
+            
+            <div class="card-body">
+              <div class="info-row">
+                <span class="info-label">Date:</span>
+                <span class="info-value">${formatDate(apt.appointment_date)}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Time:</span>
+                <span class="info-value">${formatTime(apt.appointment_time)}</span>
+              </div>
+              <div class="info-row">
+                <span class="info-label">Service:</span>
+                <span class="info-value">${apt.service || 'Haircut'}</span>
+              </div>
+              ${apt.is_group_booking ? `
+              <div class="info-row">
+                <span class="info-label">Group Booking</span>
+              </div>` : ''}
+            </div>
+            
+            <div class="card-actions">
+              ${getActionButtons(apt)}
+            </div>
+          </div>
+        `;
+      }).join('');
+      
+      // Attach event listeners
+      attachEventListeners();
+    }
+
+    // Get action buttons based on appointment status
+    function getActionButtons(apt) {
+      if (apt.status === 'pending' || apt.status === 'confirmed') {
+        return `
+          <button class="action-btn reschedule-btn" data-id="${apt.id}">
+            Reschedule
+          </button>
+          <button class="action-btn cancel-btn" data-id="${apt.id}">
+            Cancel
+          </button>
+        `;
+      } else if (apt.status === 'completed') {
+        // Only show feedback button if feedback hasn't been submitted yet
+        if (!apt.has_feedback) {
+          return `
+            <button class="action-btn feedback-btn" data-id="${apt.id}">
+              Leave Feedback
+            </button>
+          `;
+        } else {
+          return `<p style="color: #1c1c1c; font-style: italic;">Feedback submitted</p>`;
+        }
+      } else if (apt.status === 'cancelled') {
+        return '<span class="cancelled-text">This appointment was cancelled</span>';
+      }
+      return '';
+    }
+
+    // Attach event listeners to action buttons
+    function attachEventListeners() {
+      // Feedback buttons
+      document.querySelectorAll('.feedback-btn').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const aptId = e.target.closest('.action-btn').dataset.id;
+          const apt = allAppointments.find(a => a.id === aptId);
+          
+          if (!apt) return;
+          
+          // Check if feedback already exists
+          const { data: existingFeedback } = await supabaseClient
+            .from('feedback')
+            .select('id')
+            .eq('appointment_id', aptId)
+            .single();
+          
+          if (existingFeedback) {
+            showAlertModal('You have already submitted feedback for this appointment.');
+            return;
+          }
+          
+          // Save to localStorage
+          localStorage.setItem('feedbackAppointmentId', aptId);
+          localStorage.setItem('feedbackBarber', apt.barber_name);
+          localStorage.setItem('feedbackDate', apt.appointment_date);
+          localStorage.setItem('feedbackTime', formatTime(apt.appointment_time));
+          
+          // Redirect to feedback.html
+          window.location.href = 'feedback.html';
+        });
+      });
+
+      // Reschedule buttons
+      document.querySelectorAll('.reschedule-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const aptId = e.target.closest('.action-btn').dataset.id;
+          const apt = allAppointments.find(a => a.id === aptId);
+          
+          if (!apt) return;
+          
+          // Save to localStorage
+          localStorage.setItem('rescheduleAppointmentId', aptId);
+          localStorage.setItem('rescheduleBarber', apt.barber_name);
+          localStorage.setItem('rescheduleDate', apt.appointment_date);
+          localStorage.setItem('rescheduleTime', formatTime(apt.appointment_time));
+          
+          // Redirect to reschedule.html with appointment ID
+          window.location.href = `reschedule.html?id=${aptId}`;
+        });
+      });
+
+      // Cancel buttons
+      document.querySelectorAll('.cancel-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const aptId = e.target.closest('.action-btn').dataset.id;
+          const apt = allAppointments.find(a => a.id === aptId);
+          
+          if (!apt) return;
+          
+          // Save to localStorage
+          localStorage.setItem('cancelAppointmentId', aptId);
+          localStorage.setItem('cancelBarber', apt.barber_name);
+          localStorage.setItem('cancelDate', apt.appointment_date);
+          localStorage.setItem('cancelTime', formatTime(apt.appointment_time));
+          
+          // Redirect to cancel.html with appointment ID
+          window.location.href = `cancel.html?id=${aptId}`;
+        });
+      });
+    }
+
+    // Check URL parameter for initial filter
+    const urlParams = new URLSearchParams(window.location.search);
+    const filter = urlParams.get('filter');
+
+    if (filter === 'done') {
+      currentFilter = 'done';
+    } else if (filter === 'ongoing') {
+      currentFilter = 'ongoing';
+    }
+
+    // Load appointments on page load
+    loadAppointments();
+  
+function showAlertModal(message, title) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+}
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+});</script>
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+

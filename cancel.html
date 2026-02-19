@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BarberHub Cancel Appointment</title>
+  <link rel="stylesheet" href="css/cancel.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Supabase -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="js/supabase-config.js"></script>
+  <script src="js/main.js"></script>
+<style>
+.alert-modal { display: none; position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); }
+.alert-modal-content { background-color: #ffffff; margin: 15% auto; padding: 0; border-radius: 12px; width: 90%; max-width: 400px; box-shadow: 0 4px 20px rgba(0,0,0,0.3); animation: slideDown 0.3s ease; }
+@keyframes slideDown { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+.alert-modal-header { padding: 20px; background: #1c1c1c; color: #fff; border-radius: 12px 12px 0 0; }
+.alert-modal-header h3 { margin: 0; font-size: 18px; }
+.alert-modal-body { padding: 20px 30px; }
+.alert-modal-body p { margin: 0; color: #333; font-size: 16px; line-height: 1.5; }
+.alert-modal-footer { padding: 15px 20px; background: #f8f9fa; border-radius: 0 0 12px 12px; text-align: center; }
+.alert-modal-btn { background: #1c1c1c; color: #fff; border: none; padding: 10px 30px; border-radius: 6px; cursor: pointer; font-size: 16px; font-weight: 600; }
+.alert-modal-btn:hover { background: #333333; }
+</style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar">
+    <div class="nav-left">
+      <img src="images/logo.png" alt="BarberHub Logo" class="logo">
+      <div class="brand">
+        <h1>BarberHub</h1>
+        <span>Cancel Appointment</span>
+      </div>
+    </div>
+    <div class="nav-right">
+      <a href="bookinghistory.html?filter=ongoing" class="back-btn">Back to History</a>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <div class="cancel-container">
+    <h2>Cancel Appointment</h2>
+
+    <!-- Person Tabs (for multi-person bookings) -->
+    <div id="personTabsContainer" style="display: none; margin-bottom: 20px;">
+      <div class="person-tabs-wrapper" id="personTabs">
+        <!-- Person tabs will be added dynamically -->
+      </div>
+    </div>
+
+    <!-- Current Appointment Details -->
+    <div class="current-details" id="currentDetailsContainer">
+      <!-- Person details cards will be added dynamically -->
+    </div>
+
+    <!-- Cancellation Form -->
+    <form id="cancelForm">
+      <label for="name">Account Name:</label>
+      <input type="text" id="name" name="name" placeholder="Enter your full name" required>
+
+      <label for="gcash">Account Number (11 digits):</label>
+      <input type="tel" id="gcash" name="gcash" placeholder="09123456789" maxlength="11" pattern="[0-9]{11}" required>
+
+      <label for="reasonSelect">Reason for Cancellation:</label>
+      <select id="reasonSelect" name="reasonSelect" required>
+        <option value="">Select a reason...</option>
+        <option value="Change of plans">Change of plans</option>
+        <option value="Found another barber">Found another barber</option>
+        <option value="Financial reasons">Financial reasons</option>
+        <option value="Scheduling conflict">Scheduling conflict</option>
+        <option value="Personal emergency">Personal emergency</option>
+        <option value="Not satisfied with previous service">Not satisfied with previous service</option>
+        <option value="Others">Others (please specify)</option>
+      </select>
+      
+      <div id="otherReasonContainer" style="display: none; margin-top: 10px;">
+        <label for="otherReason">Please specify your reason:</label>
+        <textarea id="otherReason" name="otherReason" placeholder="Explain your reason..." rows="3"></textarea>
+      </div>
+
+      <p class="note">Cancellation requests are subject to approval. Refunds will be processed based on the shop policy.</p>
+
+      <button type="submit" class="submit-btn" id="submitBtn" disabled style="background: #1c1c1c; color: #fff;">Submit Cancellation</button>
+    </form>
+  </div>
+
+  <script>
+    let currentAppointmentId = null;
+    let currentPersons = [];
+    let currentSelectedPerson = 0;
+    let currentAppointment = null;
+
+    // Load appointment details from database
+    async function loadAppointmentDetails() {
+      const urlParams = new URLSearchParams(window.location.search);
+      let appointmentId = urlParams.get('id');
+      
+      // Fallback to localStorage if URL parameter is missing
+      if (!appointmentId) {
+        appointmentId = localStorage.getItem('cancelAppointmentId');
+      }
+      
+      if (!appointmentId) {
+        showAlertModal('No appointment ID provided');
+        setTimeout(() => {
+          window.location.href = 'bookinghistory.html';
+        }, 2000);
+        return;
+      }
+
+      currentAppointmentId = appointmentId;
+
+      try {
+        const { data: appointment, error } = await supabaseClient
+          .from('appointments')
+          .select('*')
+          .eq('id', appointmentId)
+          .single();
+
+        if (error) throw error;
+
+        if (!appointment) {
+          showAlertModal('Appointment not found');
+          setTimeout(() => {
+            window.location.href = 'bookinghistory.html';
+          }, 2000);
+          return;
+        }
+
+        currentAppointment = appointment;
+
+        // Check if group booking
+        if (appointment.is_group_booking) {
+          const { data: persons, error: personsError } = await supabaseClient
+            .from('appointment_persons')
+            .select('*')
+            .eq('appointment_id', appointmentId)
+            .order('person_order', { ascending: true });
+
+          if (personsError) throw personsError;
+
+          currentPersons = persons || [];
+
+          // Fetch barber profile images for all persons
+          for (let person of currentPersons) {
+            const { data: barber } = await supabaseClient
+              .from('barbers')
+              .select('profile_image_url')
+              .eq('name', person.barber_name)
+              .single();
+            
+            person.barber_profile_image = barber?.profile_image_url || null;
+          }
+
+          // Show person tabs
+          displayPersonTabs();
+          displayPersonDetails(0);
+        } else {
+          // Fetch barber profile image
+          const { data: barber } = await supabaseClient
+            .from('barbers')
+            .select('profile_image_url')
+            .eq('name', appointment.barber_name)
+            .single();
+          
+          appointment.barber_profile_image = barber?.profile_image_url || null;
+
+          // Single person booking
+          currentPersons = [{
+            person_name: appointment.customer_name,
+            barber_name: appointment.barber_name,
+            appointment_time: appointment.appointment_time,
+            service: appointment.service,
+            barber_profile_image: appointment.barber_profile_image
+          }];
+          
+          displayPersonDetails(0);
+        }
+
+        // Pre-fill name if available
+        if (appointment.customer_name) {
+          document.getElementById('name').value = appointment.customer_name;
+        }
+
+      } catch (error) {
+        console.error('Error loading appointment:', error);
+        showAlertModal('Error loading appointment details');
+      }
+    }
+
+    // Display person tabs for multi-person bookings
+    function displayPersonTabs() {
+      if (currentPersons.length <= 1) return;
+
+      const personTabsContainer = document.getElementById('personTabsContainer');
+      const personTabs = document.getElementById('personTabs');
+      personTabsContainer.style.display = 'block';
+
+      personTabs.innerHTML = currentPersons.map((person, index) => `
+        <button type="button" class="person-tab ${index === 0 ? 'active' : ''}" 
+                onclick="switchPersonTab(${index})">
+          ${person.person_name || `Person ${index + 1}`}
+        </button>
+      `).join('');
+    }
+
+    // Switch person tab
+    function switchPersonTab(index) {
+      currentSelectedPerson = index;
+      
+      // Update active tab
+      document.querySelectorAll('.person-tab').forEach((tab, i) => {
+        tab.classList.toggle('active', i === index);
+      });
+
+      // Display selected person's details
+      displayPersonDetails(index);
+    }
+
+    // Display person details
+    function displayPersonDetails(index) {
+      const person = currentPersons[index];
+      const container = document.getElementById('currentDetailsContainer');
+
+      // Get appointment date safely
+      const appointmentDate = currentAppointment ? currentAppointment.appointment_date : null;
+
+      // Format time
+      const timeParts = person.appointment_time.split(':');
+      let hour = parseInt(timeParts[0]);
+      const minute = timeParts[1];
+      const ampm = hour >= 12 ? 'PM' : 'AM';
+      if (hour > 12) hour -= 12;
+      if (hour === 0) hour = 12;
+      const formattedTime = `${hour}:${minute} ${ampm}`;
+
+      const barberImage = person.barber_profile_image || 'images/User.png';
+
+      container.innerHTML = `
+        <div class="detail-card" style="display: flex; gap: 30px; align-items: flex-start; padding: 25px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+          <!-- Left side: Barber info -->
+          <div style="flex-shrink: 0; text-align: center; min-width: 150px;">
+            <img src="${barberImage}" alt="${person.barber_name}" 
+                 style="width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid #1c1c1c; margin-bottom: 12px;" 
+                 onerror="this.src='images/User.png'">
+            <div style="font-size: 18px; font-weight: 700; color: #1c1c1c; margin-top: 10px;">
+              ${person.barber_name}
+            </div>
+            <div style="font-size: 14px; color: #666; margin-top: 4px;">BARBER</div>
+          </div>
+          
+          <!-- Right side: Appointment details -->
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 15px;">
+            <h3 style="margin: 0 0 10px 0; font-size: 20px; color: #1c1c1c; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px;">
+              Appointment Details:
+            </h3>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Person:</span>
+              <span style="color: #1c1c1c; font-size: 15px;">${person.person_name || 'You'}</span>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Date:</span>
+              <span style="color: #1c1c1c; font-size: 15px;">${appointmentDate ? formatDate(appointmentDate) : 'N/A'}</span>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Time:</span>
+              <span style="color: #1c1c1c; font-size: 15px; font-weight: 600;">${formattedTime}</span>
+            </div>
+            <div style="display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5;">
+              <span style="font-weight: 600; color: #555; min-width: 100px;">Service:</span>
+              <span style="color: #1c1c1c; font-size: 15px;">${person.service || 'Haircut'}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Format date helper
+    function formatDate(dateStr) {
+      const date = new Date(dateStr + 'T00:00:00');
+      return date.toLocaleDateString('en-US', { 
+        year: 'numeric', 
+        month: 'long', 
+        day: 'numeric' 
+      });
+    }
+
+    const nameInput = document.getElementById('name');
+    const gcashInput = document.getElementById('gcash');
+    const reasonSelect = document.getElementById('reasonSelect');
+    const otherReasonInput = document.getElementById('otherReason');
+    const otherReasonContainer = document.getElementById('otherReasonContainer');
+    const submitBtn = document.getElementById('submitBtn');
+
+    // Only allow numbers in GCash input
+    gcashInput.addEventListener('input', function(e) {
+      this.value = this.value.replace(/[^0-9]/g, '');
+    });
+
+    // Handle reason dropdown change
+    reasonSelect.addEventListener('change', function() {
+      if (this.value === 'Others') {
+        otherReasonContainer.style.display = 'block';
+        otherReasonInput.required = true;
+      } else {
+        otherReasonContainer.style.display = 'none';
+        otherReasonInput.required = false;
+        otherReasonInput.value = '';
+      }
+      checkForm();
+    });
+
+    // Handle otherReason input
+    otherReasonInput.addEventListener('input', checkForm);
+
+    function checkForm() {
+      let hasValidReason = false;
+      if (reasonSelect.value) {
+        if (reasonSelect.value === 'Others') {
+          hasValidReason = otherReasonInput.value.trim().length > 0;
+        } else {
+          hasValidReason = true;
+        }
+      }
+      
+      if (nameInput.value.trim() && gcashInput.value.trim() && gcashInput.value.length === 11 && hasValidReason) {
+        submitBtn.disabled = false;
+      } else {
+        submitBtn.disabled = true;
+      }
+    }
+
+    nameInput.addEventListener('input', checkForm);
+    gcashInput.addEventListener('input', checkForm);
+
+    document.getElementById('cancelForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      
+      const name = nameInput.value.trim();
+      const gcash = gcashInput.value.trim();
+      const reason = reasonSelect.value === 'Others' 
+        ? `Others: ${otherReasonInput.value.trim()}` 
+        : reasonSelect.value;
+
+      try {
+        // Update appointment status to pending with cancel note
+        const { data, error } = await supabaseClient
+          .from('appointments')
+          .update({
+            status: 'pending',
+            notes: `[CANCEL] Name: ${name}, GCash: ${gcash}, Reason: ${reason}`
+          })
+          .eq('id', currentAppointmentId);
+
+        if (error) throw error;
+
+        showAlertModal('Cancellation request submitted successfully!');
+        setTimeout(() => {
+          window.location.href = 'bookinghistory.html';
+        }, 2000);
+
+      } catch (error) {
+        console.error('Error submitting cancellation:', error);
+        showAlertModal('Error submitting cancellation. Please try again.');
+      }
+    });
+
+    // Initialize
+    loadAppointmentDetails();
+  
+function showAlertModal(message, title) {
+  if (!title) title = 'Alert';
+  document.getElementById('alertModalTitle').textContent = title;
+  document.getElementById('alertModalMessage').textContent = message;
+  document.getElementById('alertModal').style.display = 'block';
+}
+
+function closeAlertModal() {
+  document.getElementById('alertModal').style.display = 'none';
+}
+
+window.addEventListener('click', function(event) {
+  var modal = document.getElementById('alertModal');
+  if (event.target === modal) {
+    closeAlertModal();
+  }
+});</script>
+<!-- Alert Modal -->
+<div id="alertModal" class="alert-modal" style="display: none;">
+  <div class="alert-modal-content">
+    <div class="alert-modal-header">
+      <h3 id="alertModalTitle">Alert</h3>
+    </div>
+    <div class="alert-modal-body">
+      <p id="alertModalMessage"></p>
+    </div>
+    <div class="alert-modal-footer">
+      <button class="alert-modal-btn" onclick="closeAlertModal()">OK</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>
+
